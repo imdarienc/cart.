@@ -377,7 +377,7 @@ pub fn sticker_face(f: &StickerFields) -> UndoFace {
         panel_w,
         bars_y,
         bars_h,
-        &format!("SLOT-{}", f.serial),
+        &format!("CART-{}", f.serial),
     );
     c.serial(panel_x, panel_w, (bars_y + bars_h + 4) as f32, f.serial);
 
@@ -429,9 +429,9 @@ The cart sounds are my childhood Game\u{a0}Boy and my adulthood DS\u{a0}Lite.";
 
 pub const DS_MODEL_NO: &str = "MODEL NO. NTR-002";
 
-pub const DS_SERVICE: &str = "FOR CONSUMER SERVICE: SLOT-CFW.FYI";
+pub const DS_SERVICE: &str = "FOR CONSUMER SERVICE: GITHUB.COM/IMDARIENC/CART.";
 
-pub const DS_BADGE: &str = "SLOT";
+pub const DS_BADGE: &str = "CART";
 
 pub const DS_SEAL: [&str; 2] = ["RUSS", "APPROVED"];
 
@@ -702,7 +702,7 @@ pub fn ds_sticker_face(f: &StickerFields) -> UndoFace {
         panel_w,
         bars_y,
         bars_h,
-        &format!("SLOT-{}", f.serial),
+        &format!("CART-{}", f.serial),
     );
     c.serial(panel_x, panel_w, (bars_y + bars_h + 4) as f32, f.serial);
 

@@ -21,6 +21,7 @@ pub mod ini;
 mod nds_header;
 pub mod overlay;
 mod platform;
+mod region;
 mod ring;
 mod scan;
 mod shots;
@@ -53,6 +54,7 @@ pub use guides::{
 pub use nds_header::{read_banner, NdsBanner};
 pub use overlay::{overlay_entries, OverlayEntry, OverlayPart};
 pub use platform::Platform;
+pub use region::{region, Region};
 pub use ring::{is_stamp, StateEntry, StateRing, RING_MAX};
 pub use scan::{
     card_name_fault, clean_label, folded, games_dir, initial, is_hidden, label_tags, listing, scan,

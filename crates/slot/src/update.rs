@@ -822,7 +822,7 @@ pub(crate) fn agent(timeout: Duration) -> ureq::Agent {
         .timeout_connect(Some(CONNECT_TIMEOUT))
         .timeout_global(Some(timeout))
         .user_agent(format!(
-            "slot/{}",
+            "cart/{}",
             crate::build_info::Build::current().version
         ))
         .build()

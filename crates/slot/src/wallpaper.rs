@@ -60,8 +60,8 @@ impl WallpaperLoader {
     }
 }
 
-pub const SLOT_FILE: &str = "Slot.png";
-pub const SLOT_BLUR_FILE: &str = "Slot Blur.png";
+pub const SLOT_FILE: &str = "Cart.png";
+pub const SLOT_BLUR_FILE: &str = "Cart Blur.png";
 
 pub fn give(root: &Path) -> std::io::Result<()> {
     let dir = root.join("Wallpapers");

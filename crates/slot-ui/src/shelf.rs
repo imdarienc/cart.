@@ -1,10 +1,10 @@
 use slot_gfx::{Canvas, Draw, TexId, OUT_H, OUT_W};
-use slot_store::{Cart, Platform};
+use slot_store::Cart;
 
 use crate::board::{board_in, Placed};
 use crate::cart::{cart_box, label_rect, shelf_shape, CART_H, CART_W};
 use crate::hud::Millis;
-use crate::silhouette::GbShell;
+use crate::silhouette::{CartKind, GbShell};
 use crate::slot_chrome::{colour_rect, draw_empty_slot, MOUTH_H};
 
 const SIDE_SCALE: f32 = 0.78;
@@ -36,12 +36,10 @@ pub fn foot_y(canvas: Canvas, h: f32) -> f32 {
     rest_y(canvas, h) + h
 }
 
-pub fn box_size(platform: Platform) -> (u32, u32) {
-    match platform {
-        Platform::Gba | Platform::Gbav | Platform::Snes | Platform::Genesis => (318, 282),
-        #[cfg(feature = "nds")]
-        Platform::Nds => (318, 282),
-        Platform::Gb | Platform::Gbc | Platform::Nes | Platform::GameGear => (312, 277),
+pub fn box_size(kind: impl Into<CartKind>) -> (u32, u32) {
+    match kind.into().wide() {
+        true => (318, 282),
+        false => (312, 277),
     }
 }
 
@@ -463,12 +461,15 @@ impl Shelf {
     }
 
     fn slot_width(&self, slot: i32) -> (f32, bool) {
-        match self.cart_at_offset(slot).map(|i| self.carts[i].platform) {
+        match self
+            .cart_at_offset(slot)
+            .map(|i| CartKind::from(&self.carts[i]))
+        {
             None => (CART_W as f32, true),
-            Some(Platform::Gba | Platform::Gbav | Platform::Snes | Platform::Genesis) => {
-                (CART_W as f32, true)
+            Some(kind) => {
+                let w = cart_box(kind).0;
+                (w as f32, w == CART_W)
             }
-            Some(p) => (cart_box(p).0 as f32, false),
         }
     }
 
@@ -664,7 +665,7 @@ impl Shelf {
             let t = offset.abs().min(1.0);
             let scale = shrink(offset) * grow;
             let mut alpha = (1.0 + (SIDE_ALPHA - 1.0) * t) * (1.0 - recede);
-            let (cw, ch) = cart_box(cart.platform);
+            let (cw, ch) = cart_box(cart);
             let (w, h) = (cw as f32 * scale, ch as f32 * scale);
             let away = offset.signum() * (1.0 + offset.abs());
             let u = self.scroll - self.placed();
@@ -685,7 +686,7 @@ impl Shelf {
             let deg = turn(i);
             let centre = [x + w / 2.0, y + h / 2.0];
             if let Some(tex) = self.wrapped(i) {
-                let (bw, bh) = box_size(cart.platform);
+                let (bw, bh) = box_size(cart);
                 let (bw, bh) = (bw as f32 * scale, bh as f32 * scale);
                 out.push(Draw::Tex {
                     x: x + (w - bw) / 2.0,

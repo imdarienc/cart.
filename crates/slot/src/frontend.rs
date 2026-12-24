@@ -1688,7 +1688,7 @@ impl UiFaces {
                 let [not_now, repair] = repair_legends(footer_ink(false));
                 vec![
                     menu_face("Repair the SD card?"),
-                    menu_detail_face("slot restarts when it is done."),
+                    menu_detail_face("cart restarts when it is done."),
                     not_now,
                     repair,
                 ]

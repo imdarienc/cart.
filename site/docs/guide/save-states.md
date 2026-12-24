@@ -30,15 +30,15 @@ Saved over a good moment? Loaded the wrong one? Reset by mistake? Open the menu 
 
 ## The resume state
 
-On top of your 10, slot keeps one more that you never see: the `resume state`. That's what a tap of <kbd>A</kbd> on the shelf loads.
+On top of your 10, cart keeps one more that you never see: the `resume state`. That's what a tap of <kbd>A</kbd> on the shelf loads.
 
-slot writes it:
+cart writes it:
 
 - every 5 minutes while you play
 - when you close the lid or tap <kbd>POWER</kbd>
 - when you power off
 - when you eject
-- when the battery hits 5% and slot powers off to protect your saves
+- when the battery hits 5% and cart powers off to protect your saves
 
 ## States and cores
 

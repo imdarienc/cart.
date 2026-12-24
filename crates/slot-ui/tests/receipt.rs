@@ -133,12 +133,12 @@ fn fnv(bytes: &[u8]) -> u64 {
 fn the_receipt_at_scale_one_is_unchanged() {
     let f = slot_ui::receipt_face_at(
         &modules(URL),
-        &text(Some("SLOT.LOCAL:2003"), "192.168.1.42:2003"),
+        &text(Some("CART.LOCAL:2003"), "192.168.1.42:2003"),
         1.0,
     );
     let b = slot_ui::receipt_blank_at(&["NO WI-FI", "SEE README"], 1.0);
     assert_eq!((f.w, f.h), (226, 425));
-    assert_eq!(fnv(&f.rgba), 0x7d5e_8ae5_f5f4_d8bf);
+    assert_eq!(fnv(&f.rgba), 0x5be8_73bd_3b37_104d);
     assert_eq!(fnv(&b.rgba), 0x28be_3424_1138_22cf);
 }
 
@@ -146,7 +146,7 @@ fn the_receipt_at_scale_one_is_unchanged() {
 fn the_konkr_receipt_is_drawn_at_its_panel_pixels() {
     let s = 4.0 / 3.0;
     let m = modules(URL);
-    let t = text(Some("SLOT.LOCAL:2003"), "192.168.1.42:2003");
+    let t = text(Some("CART.LOCAL:2003"), "192.168.1.42:2003");
     let one = slot_ui::receipt_face_at(&m, &t, 1.0);
     let big = slot_ui::receipt_face_at(&m, &t, s);
     assert_eq!((big.w, big.h), (302, 567));
@@ -169,14 +169,14 @@ fn the_konkr_receipt_is_drawn_at_its_panel_pixels() {
 fn the_dots_and_the_type_stay_in_step_at_the_konkr_scale() {
     let big = slot_ui::receipt_face_at(
         &modules(URL),
-        &text(Some("SLOT.LOCAL:2003"), "192.168.1.42:2003"),
+        &text(Some("CART.LOCAL:2003"), "192.168.1.42:2003"),
         4.0 / 3.0,
     );
     let rows = ink_rows(&big);
     let bands = rows.windows(2).filter(|w| w[1] > w[0] + 1).count() + 1;
     let one = ink_rows(&receipt_face(
         &modules(URL),
-        &text(Some("SLOT.LOCAL:2003"), "192.168.1.42:2003"),
+        &text(Some("CART.LOCAL:2003"), "192.168.1.42:2003"),
     ));
     let bands_one = one.windows(2).filter(|w| w[1] > w[0] + 1).count() + 1;
     assert_eq!(bands, bands_one, "the scaled type split into extra bands");

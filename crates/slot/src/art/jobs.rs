@@ -116,8 +116,8 @@ fn path_of(entry: &Entry, kind: Kind) -> Option<&str> {
 
 fn make_one(kind: Kind, bytes: &[u8], look: Option<&Look>, cart: &Cart) -> Option<Vec<u8>> {
     match kind {
-        Kind::Real => make::real_label(bytes, cart.platform),
-        Kind::Logo => make::logo_label(bytes, look, &cart.stem, cart.platform),
+        Kind::Real => make::real_label(bytes, cart),
+        Kind::Logo => make::logo_label(bytes, look, &cart.stem, cart),
     }
 }
 
@@ -175,14 +175,11 @@ fn made(
     let label = match kind {
         Kind::Real if cart.platform.added() => {
             // Only a wide label over a tall box needs the logo as well.
-            let logo = match (
-                &entry.logo,
-                slot_ui::house_label::box_wants_logo(cart.platform),
-            ) {
+            let logo = match (&entry.logo, slot_ui::house_label::box_wants_logo(cart)) {
                 (Some(path), true) => image(fetch, path)?,
                 _ => None,
             };
-            make::box_label(&picture, logo.as_deref(), cart.platform)
+            make::box_label(&picture, logo.as_deref(), cart)
         }
         _ => make_one(kind, &picture, entry.look.as_ref(), cart),
     };
@@ -626,7 +623,7 @@ pub fn studio_save(root: &Path, cart: &Cart, ground: Option<[u8; 3]>, look: Opti
             }),
             None => look.cloned(),
         };
-        if let Some(png) = make::logo_label(&wheel, look.as_ref(), &cart.stem, cart.platform) {
+        if let Some(png) = make::logo_label(&wheel, look.as_ref(), &cart.stem, cart) {
             let _ = make::relabel(root, cart, &png);
         }
     }

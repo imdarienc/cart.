@@ -3,6 +3,8 @@ use std::path::Path;
 use slot_store::gb::Class;
 use slot_store::{Cart, Platform, ShellFinish};
 
+use crate::silhouette::GbShell;
+
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum Finish {
     Solid,
@@ -140,7 +142,9 @@ fn added_shell_for(cart: &Cart) -> Shell {
     match cart.platform {
         Platform::Nes => {
             let name = cart.stem.to_lowercase();
-            match name.starts_with("legend of zelda") || name.starts_with("zelda ii") {
+            let name = name.strip_prefix("the ").unwrap_or(&name);
+            let zelda = name.starts_with("legend of zelda") || name.starts_with("zelda ii");
+            match zelda && GbShell::added_for(cart) == Some(GbShell::Nes) {
                 true => NES_GOLD,
                 false => NES_SHELL,
             }

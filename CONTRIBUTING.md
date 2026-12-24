@@ -1,6 +1,6 @@
-# Contributing to slot.
+# Contributing to cart.
 
-Thank you for even considering contributing to slot!
+Thank you for even considering contributing to cart!
 
 ## Do you accept pull requests?
 

@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
 SITE = ROOT / "site"
 PARTIALS = SITE / "overrides" / "partials"
-CLIP = SITE / "docs" / "media" / "main.mp4"
+CLIP = SITE / "docs" / "media" / "systems.mp4"
 OUT = ROOT / ".github" / "resources" / "hero.webp"
 WIDTH, HEIGHT, SCALE = 960, 600, 2
 
@@ -21,7 +21,7 @@ def build(work):
     frames.mkdir()
     subprocess.run([
         "ffmpeg", "-v", "error", "-i", str(CLIP),
-        "-vf", r"select=not(mod(n\,2))", "-fps_mode", "vfr", str(frames / "%03d.png"),
+        "-vf", r"select=not(mod(n\,3))", "-fps_mode", "vfr", str(frames / "%03d.png"),
     ], check=True)
     page = (HERE / "hero.html").read_text()
     page = page.replace("@@SVG@@", (PARTIALS / "device.svg").read_text())
@@ -53,7 +53,7 @@ async def capture(work, count, shots):
 
 def encode(shots):
     subprocess.run([
-        "img2webp", "-loop", "0", "-lossy", "-q", "82", "-m", "4", "-d", "33",
+        "img2webp", "-loop", "0", "-lossy", "-q", "74", "-m", "4", "-d", "50",
         *sorted(str(p) for p in shots.glob("*.png")), "-o", str(OUT),
     ], check=True)
 

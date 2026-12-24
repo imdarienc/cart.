@@ -15,10 +15,10 @@ use slot_store::{
 use slot_ui::{
     board_from_shaped, draw_empty_slot, draw_footer, draw_ground, draw_sticker, ease, footer_ink,
     grown, lid_at, lid_from_shaped, lift_of, repeat_gap, seats, shelf_cart_shaped, BezelArt,
-    ClockFaces, ClockPicker, ClockRow, ClockScreen, Draw, FfState, GbShell, Guide, Hud, HudKind,
-    Icon, LinkBadge, Millis, Placed, Polaroids, PowerChoice, QuickMenu, QuickMenuFaces, QuickRow,
-    QuickValue, Refusal, Seats, Shelf, ShotMode, ShotViewer, SlotChrome, TexId, Toast, CART_W,
-    GBA_SEATS, HINT_EDGE, HOP_LIFT, MOUTH_H, REPEAT_DELAY_MS, SHADOW_H, SHADOW_W, TURN_PAD,
+    CartKind, ClockFaces, ClockPicker, ClockRow, ClockScreen, Draw, FfState, GbShell, Guide, Hud,
+    HudKind, Icon, LinkBadge, Millis, Placed, Polaroids, PowerChoice, QuickMenu, QuickMenuFaces,
+    QuickRow, QuickValue, Refusal, Seats, Shelf, ShotMode, ShotViewer, SlotChrome, TexId, Toast,
+    CART_W, GBA_SEATS, HINT_EDGE, HOP_LIFT, MOUTH_H, REPEAT_DELAY_MS, SHADOW_H, SHADOW_W, TURN_PAD,
 };
 
 use crate::art::jobs::{no_art_jobs, ArtEvent, ArtJob, ArtJobs};
@@ -6363,7 +6363,7 @@ impl App {
         };
         if let (Some([dy, sx, sy]), Some(stem)) = (placed, self.flying_stem()) {
             if let Some((cart, face)) = self.shelf().find(stem) {
-                let [x, y, w, h] = slot_ui::seated_rect(canvas, cart.platform);
+                let [x, y, w, h] = slot_ui::seated_rect(canvas, cart);
                 let (w2, h2) = (w * sx, h * sy);
                 let foot = y + h + dy;
                 self.draw_moving_cart(stem, face, [x + (w - w2) / 2.0, foot - h2, w2, h2], out);
@@ -6398,7 +6398,7 @@ impl App {
         if let Some([lift, sx, sy]) = placed {
             if let Some((cart, face)) = self.shelf().find(stem) {
                 let (rest, scale) = self.shelf().selected_at(canvas);
-                let (cw, ch) = slot_ui::cart_box(cart.platform);
+                let (cw, ch) = slot_ui::cart_box(cart);
                 let (w, h) = (cw as f32 * scale, ch as f32 * scale);
                 let foot = slot_ui::foot_y(canvas, ch as f32);
                 let (w2, h2) = (w * sx, h * sy);
@@ -7252,7 +7252,7 @@ impl App {
                 let Some(cart) = shelf.carts.get(shelf.index) else {
                     return;
                 };
-                let (cw, ch) = slot_ui::cart_box(cart.platform);
+                let (cw, ch) = slot_ui::cart_box(cart);
                 let s = 1.0 + (LAST_SCALE - 1.0) * e;
                 let (w, h) = (cw as f32 * s, ch as f32 * s);
                 let foot = slot_ui::foot_y(self.canvas(), ch as f32);
@@ -7437,7 +7437,7 @@ impl App {
             out,
         );
         let (x, scale) = shelf.selected_at(canvas);
-        let (cw, ch) = slot_ui::cart_box(cart.platform);
+        let (cw, ch) = slot_ui::cart_box(cart);
         let (w, h) = (cw as f32 * scale, ch as f32 * scale);
         let rect = [x, slot_ui::foot_y(self.canvas(), ch as f32) - h, w, h];
         let start = out.len();
@@ -7670,13 +7670,13 @@ impl App {
     }
 
     fn float_rect(&self, g: &Recent, cx: f32, top: f32, scale: f32) -> [f32; 4] {
-        let (cw, ch) = slot_ui::cart_box(g.platform);
+        let (cw, ch) = self.box_of(g);
         let (w, h) = (cw as f32 * scale, ch as f32 * scale);
         [cx - w / 2.0, top, w, h]
     }
 
     fn home_rect(&self, g: &Recent) -> [f32; 4] {
-        let (cw, ch) = slot_ui::cart_box(g.platform);
+        let (cw, ch) = self.box_of(g);
         let (w, h) = (cw as f32, ch as f32);
         [
             self.canvas().w / 2.0 - w / 2.0,
@@ -7687,7 +7687,7 @@ impl App {
     }
 
     fn fresh_rect(&self, g: &Recent, cx: f32) -> [f32; 4] {
-        let (cw, ch) = slot_ui::cart_box(g.platform);
+        let (cw, ch) = self.box_of(g);
         let (w, h) = (cw as f32 * STACK_PICKED, ch as f32 * STACK_PICKED);
         [
             cx - w / 2.0,
@@ -7698,7 +7698,7 @@ impl App {
     }
 
     fn front_rect(&self, g: &Recent, cx: f32) -> [f32; 4] {
-        let (cw, ch) = slot_ui::cart_box(g.platform);
+        let (cw, ch) = self.box_of(g);
         let (w, h) = (cw as f32 * STACK_PICKED, ch as f32 * STACK_PICKED);
         [
             cx + STACK_SPREAD - w / 2.0,
@@ -7774,7 +7774,7 @@ impl App {
                     _ => [2, 1, 0][k],
                 };
                 let (side, tilt) = fan[slot];
-                let (cw, ch) = slot_ui::cart_box(g.platform);
+                let (cw, ch) = self.box_of(g);
                 let (w, h) = (cw as f32 * scale, ch as f32 * scale);
                 let x = cx + side * STACK_SPREAD * s - w / 2.0;
                 let dy = if side == 0.0 { -STACK_RAISE * s } else { 0.0 };
@@ -7801,7 +7801,7 @@ impl App {
     }
 
     fn side_rect(&self, g: &Recent, side: f32) -> [f32; 4] {
-        let (cw, ch) = slot_ui::cart_box(g.platform);
+        let (cw, ch) = self.box_of(g);
         let (w, h) = (cw as f32 * SIDE_SCALE, ch as f32 * SIDE_SCALE);
         let cx = self.canvas().w / 2.0 + side * SIDE_PITCH;
         [
@@ -8212,6 +8212,14 @@ impl App {
             .collect()
     }
 
+    /// The room a game's cart takes, which can depend on the region the game is from.
+    fn box_of(&self, g: &Recent) -> (u32, u32) {
+        match self.bundle_seat(g) {
+            Some((at, i)) => slot_ui::cart_box(&self.shelves[at].1.carts[i]),
+            None => slot_ui::cart_box(g.platform),
+        }
+    }
+
     fn bundle_seat(&self, g: &Recent) -> Option<(usize, usize)> {
         let here = self
             .shelf()
@@ -8304,7 +8312,7 @@ impl App {
         let room = slot_ui::cart_box(Platform::Gba).1 as f32 * BUNDLE_SCALE;
         let tallest = shown
             .iter()
-            .map(|g| slot_ui::cart_box(g.platform).1 as f32)
+            .map(|g| self.box_of(g).1 as f32)
             .fold(0.0, f32::max);
         let scale = match tallest > 0.0 {
             true => BUNDLE_SCALE.min(room / tallest),
@@ -8325,7 +8333,7 @@ impl App {
                 continue;
             };
             let shelf = &self.shelves[at].1;
-            let (cw, ch) = slot_ui::cart_box(g.platform);
+            let (cw, ch) = self.box_of(g);
             let (w, h) = (cw as f32 * scale, ch as f32 * scale);
             let cx = mid + (k as f32 - (n as f32 - 1.0) / 2.0) * BUNDLE_SPREAD;
             shelf.draw_cart_at(i, [cx - w / 2.0, base - h, w, h], out);
@@ -9812,7 +9820,7 @@ impl App {
         let Some(studio) = &self.studio else {
             return [0.0; 4];
         };
-        let l = crate::studio_view::layout(self.canvas().w, studio.cart.platform);
+        let l = crate::studio_view::layout(self.canvas().w, &studio.cart);
         [
             l.cart_x,
             l.cart_y + self.canvas().inset_y(),
@@ -10411,7 +10419,7 @@ impl App {
         let Some(hand) = tex.hand.as_ref() else {
             return;
         };
-        let mh = marker_len(self.canvas().w, studio.cart.platform);
+        let mh = marker_len(self.canvas().w, &studio.cart);
         let mw = mh * slot_ui::hand::MARKER_W as f32 / slot_ui::hand::MARKER_H as f32;
         let laid = marker_rest(self.canvas().w, &studio.cart);
         let rest = [laid.at[0], laid.at[1] + self.canvas().inset_y()];
@@ -12114,7 +12122,7 @@ impl App {
         unwrap_draws(
             &scene.frame(self.now()),
             tex,
-            (cart.platform, stem),
+            (cart, stem),
             |rect, out| shelf.draw_cart_at(shelf.index, rect, out),
             canvas,
             out,
@@ -12152,6 +12160,10 @@ impl App {
                     .then(|| (i, (cart.platform, cart.stem.clone())))
             })
             .collect()
+    }
+
+    pub fn kind_at(&self, i: usize) -> Option<CartKind> {
+        self.shelf().carts.get(i).map(CartKind::from)
     }
 
     pub fn set_gift_box(&mut self, i: usize, tex: TexId) {
@@ -12717,7 +12729,7 @@ impl App {
                 "Plug in before updating BaseOS. A installs anyway.".into(),
             ),
             UpdateState::UpToDate => (
-                "slot is up to date".into(),
+                "cart is up to date".into(),
                 format!("{running} is the latest version."),
             ),
             UpdateState::CheckFailed => (

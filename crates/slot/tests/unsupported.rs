@@ -41,7 +41,7 @@ fn the_message_breaks_where_it_was_written() {
     assert_eq!(
         slot::unsupported::MESSAGE.lines().collect::<Vec<_>>(),
         [
-            "slot no longer supports this device.",
+            "cart no longer supports this device.",
             "Please downgrade manually to v1.16.1."
         ]
     );

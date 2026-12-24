@@ -4,7 +4,7 @@ use slot_gfx::{Canvas, Compositor, Draw, Surface, TexId};
 use slot_ui::text::{draw_centred, fit, label_font, Layout};
 
 pub const MESSAGE: &str =
-    "slot no longer supports this device.\nPlease downgrade manually to v1.16.1.";
+    "cart no longer supports this device.\nPlease downgrade manually to v1.16.1.";
 
 const FACE_W: u32 = 560;
 const FACE_H: u32 = 120;

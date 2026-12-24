@@ -148,8 +148,8 @@ impl WallpaperPick {
             WallpaperPick::None => "None".to_string(),
             WallpaperPick::Random => "Random".to_string(),
             WallpaperPick::Shelf => "Per Shelf".to_string(),
-            WallpaperPick::Default => "Slot".to_string(),
-            WallpaperPick::Blur => "Slot Blur".to_string(),
+            WallpaperPick::Default => "Cart".to_string(),
+            WallpaperPick::Blur => "Cart Blur".to_string(),
             WallpaperPick::File(name) => name
                 .rsplit_once('.')
                 .map(|(stem, _)| stem)

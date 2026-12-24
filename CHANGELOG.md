@@ -1,5 +1,14 @@
 # Changelog
 
+cart is a fork of [slot](https://github.com/slot-cfw/slot). It starts from slot 1.16.1, and the versions below are slot's own.
+
+## cart.
+
+- NES, Super Nintendo, Genesis and Game Gear shelves, each with its own folder in `Games/` and one emulator.
+- Every added game gets the cartridge of its region: NES or Famicom, both shapes of Super Nintendo, Genesis or Mega Drive, and Game Gear.
+- Fetch Art finds labels for the added systems.
+- The name is cart. everywhere: the boot logo, the web page (now at `cart.local`), the settings and the release zip.
+
 ## [1.16.1](https://github.com/slot-cfw/slot/releases/tag/v1.16.1)
 
 - The RG SP, RG 34XX and RG 34XXSP now get updates from slot's new release line, starting with 1.17.0. This marks the end of support for non-3:2 devices.

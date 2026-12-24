@@ -1,9 +1,9 @@
 [project]
-site_url = "https://slot-cfw.fyi/"
-site_name = "slot."
-site_description = "A bespoke, Game Boy-centric frontend for the Anbernic RG SP."
-repo_url = "https://github.com/slot-cfw/slot"
-repo_name = "slot-cfw/slot"
+site_url = "https://imdarienc.github.io/cart./"
+site_name = "cart."
+site_description = "A bespoke, cartridge-centric frontend for the Anbernic RG SP."
+repo_url = "https://github.com/imdarienc/cart."
+repo_name = "imdarienc/cart."
 docs_dir = "docs"
 site_dir = "public"
 

@@ -89,8 +89,8 @@ const LIP_Y: f32 = BAND_Y;
 
 const SEATED_Y: f32 = BAY_Y;
 
-pub fn seated_rect(canvas: Canvas, platform: slot_store::Platform) -> [f32; 4] {
-    let (sw, sh) = seated_box(platform);
+pub fn seated_rect(canvas: Canvas, kind: impl Into<crate::CartKind>) -> [f32; 4] {
+    let (sw, sh) = seated_box(kind);
     let (sw, sh) = (sw as f32, sh as f32);
     [canvas.w / 2.0 - sw / 2.0, SEATED_Y + drop(canvas), sw, sh]
 }
@@ -147,12 +147,12 @@ impl SlotChrome<'_> {
 
         draw_slot_back(canvas, self.slot, slot_alpha, out);
 
-        let (cw, ch) = cart_box(self.cart.platform);
+        let (cw, ch) = cart_box(self.cart);
         let (cw, ch) = (cw as f32, ch as f32);
 
         let scale = self.scale.clamp(0.0, 1.0);
         let (w0, h0) = (cw * scale, ch * scale);
-        let (sw, sh) = seated_box(self.cart.platform);
+        let (sw, sh) = seated_box(self.cart);
         let (sw, sh) = (sw as f32, sh as f32);
         let (foot0, seated_foot) = (foot_y(canvas, ch), SEATED_Y + drop(canvas) + sh);
         let catch = catch_at(LIP_Y + drop(canvas), foot0, seated_foot);

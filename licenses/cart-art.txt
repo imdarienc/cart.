@@ -1,0 +1,8 @@
+The NES, Super Nintendo, Super Famicom and Genesis cartridge pictures in assets/
+(nes_*, snes_*, sfc_*, genesis_*) are shaded from height maps of the cartridge
+models in RetroXR by Ryan McClelland, https://github.com/RetroXR/RetroXR,
+licensed under the GNU General Public License, version 3.0.
+
+The height maps are in tools/added_carts/heights, and tools/added_carts/draw.py
+makes the pictures from them. They are distributed under the same licence, which
+is in LICENSE at the root of the source.

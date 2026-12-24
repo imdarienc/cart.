@@ -5,6 +5,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::UNIX_EPOCH;
 
 use crate::gb::Header;
+use crate::{Platform, Region};
 
 const FILE: &str = "Cache/headers";
 
@@ -14,6 +15,7 @@ type Stamp = (u64, u64);
 enum Known {
     Gb(Option<Header>),
     Gba(String),
+    Region(Region),
 }
 
 #[derive(Clone)]
@@ -64,17 +66,26 @@ pub fn gba_code(rom: &Path) -> String {
     code
 }
 
+pub(crate) fn rom_region(platform: Platform, rom: &Path) -> Region {
+    if let Some(Known::Region(region)) = lookup(rom) {
+        return region;
+    }
+    let region = crate::region::from_rom(platform, rom).unwrap_or_default();
+    remember(rom, Known::Region(region));
+    region
+}
+
 pub fn peek_gb_header(rom: &Path) -> Option<Option<Header>> {
     match lookup(rom)? {
         Known::Gb(h) => Some(h),
-        Known::Gba(_) => None,
+        _ => None,
     }
 }
 
 pub fn peek_gba_code(rom: &Path) -> Option<String> {
     match lookup(rom)? {
         Known::Gba(code) => Some(code),
-        Known::Gb(_) => None,
+        _ => None,
     }
 }
 
@@ -129,6 +140,14 @@ pub fn save(root: &Path) -> std::io::Result<()> {
             ),
             Known::Gb(None) => format!("N\t{}\t{size}\t{mtime}", clean(rel)),
             Known::Gba(code) => format!("A\t{}\t{size}\t{mtime}\t{}", clean(rel), clean(code)),
+            Known::Region(region) => {
+                let tag = match region {
+                    Region::America => 'U',
+                    Region::Japan => 'J',
+                    Region::Europe => 'E',
+                };
+                format!("R\t{}\t{size}\t{mtime}\t{tag}", clean(rel))
+            }
         };
         out.push_str(&line);
         out.push('\n');
@@ -163,6 +182,12 @@ fn parse(root: &Path, line: &str) -> Option<(PathBuf, Entry)> {
             title: f[7].to_string(),
         })),
         ("N", 4) => Known::Gb(None),
+        ("R", 5) => Known::Region(match f[4] {
+            "U" => Region::America,
+            "J" => Region::Japan,
+            "E" => Region::Europe,
+            _ => return None,
+        }),
         ("A", 5) => Known::Gba(f[4].to_string()),
         _ => return None,
     };

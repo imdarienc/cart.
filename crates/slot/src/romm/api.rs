@@ -263,8 +263,8 @@ pub fn report_body(outcome: &Outcome) -> String {
 
 pub fn device_name(model: Option<&str>) -> String {
     match model {
-        Some(model) => format!("slot on {model}"),
-        None => "slot".to_string(),
+        Some(model) => format!("cart on {model}"),
+        None => "cart".to_string(),
     }
 }
 
@@ -276,7 +276,7 @@ pub fn pair_body(conf: &RommConf) -> String {
                 .and_then(|model| crate::server::model_name(&model))
                 .as_deref(),
         ),
-        "client": "slot",
+        "client": "cart",
         "platform": "linux",
         "client_version": crate::build_info::Build::current().version,
         "requested_scopes": SCOPES,
@@ -298,7 +298,7 @@ pub fn http_api(conf: &RommConf) -> Box<dyn Api> {
         .http_status_as_error(false)
         .redirect_auth_headers(ureq::config::RedirectAuthHeaders::SameHost)
         .user_agent(format!(
-            "slot/{}",
+            "cart/{}",
             crate::build_info::Build::current().version
         ));
     if conf.self_signed {

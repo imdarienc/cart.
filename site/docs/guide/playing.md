@@ -10,7 +10,7 @@ Hold <kbd>A</kbd> to start the game fresh. The game will launch without autoload
 
 Hold <kbd>MENU</kbd> to eject the cart and go back to the shelf. 
 
-slot creates a save state on the way out.
+cart creates a save state on the way out.
 
 ## The in-game menu
 
@@ -33,7 +33,7 @@ GBA games can use [mGBA](https://mgba.io) or [gpSP](https://github.com/libretro/
 
 On the shelf, press <kbd>START</kbd> on a GBA, GBC or GB cart. It opens to show the circuit board with a chip in one of two sockets. <kbd>Left</kbd> puts it on mGBA, <kbd>Right</kbd> on gpSP or gambatte (GB/C Only). <kbd>A</kbd> saves your choice, <kbd>B</kbd> backs out.
 
-slot remembers the choice per game.
+cart remembers the choice per game.
 
 Which should you use?
 
@@ -57,7 +57,7 @@ Pokémon Pinball: Ruby & Sapphire still needs rumble turned on in the game's own
 
 On OG hardware, the Boktai games have a light sensor built into the cart. 
 
-mGBA emulates this hardware. By default, slot sets the value based on the clock. The sun comes up at 6 AM, is strongest at noon and is gone by 6 PM.
+mGBA emulates this hardware. By default, cart sets the value based on the clock. The sun comes up at 6 AM, is strongest at noon and is gone by 6 PM.
 
 To manually pick the sun level yourself, bind Sunlight Up and Sunlight Down in [Shortcuts](controls.md). Your manual adjustment will only persist for that session.
 
@@ -67,7 +67,7 @@ To manually pick the sun level yourself, bind Sunlight Up and Sunlight Down in [
 
 ## BIOS
 
-slot doesn't need any BIOS files. If you have your own, drop them into `BIOS/` and you'll get the real boot animation
+cart doesn't need any BIOS files. If you have your own, drop them into `BIOS/` and you'll get the real boot animation
 when a game starts.
 
 - `gba_bios.bin`

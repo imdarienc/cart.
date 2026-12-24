@@ -54,7 +54,7 @@ apply_update() {
 		return 0
 	fi
 	log "applying update"
-	say "UPDATING SLOT"
+	say "UPDATING CART"
 	while IFS= read -r f; do
 		case "$f" in
 		"" | slot | launch_frontend.sh) continue ;;

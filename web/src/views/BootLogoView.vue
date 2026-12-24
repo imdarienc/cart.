@@ -12,7 +12,7 @@ const FILE = 'bootlogo.bmp'
 const FOLDER = ['card', 'Config']
 const PANEL_WIDTH = 720
 const SLOT_GROUND = '#0b0e11'
-const DOCS = 'https://slot-cfw.fyi/guide/customizing/#boot-logo'
+const DOCS = 'https://github.com/imdarienc/cart./blob/main/site/docs/guide/customizing.md#boot-logo'
 
 const { t } = useI18n()
 const router = useRouter()

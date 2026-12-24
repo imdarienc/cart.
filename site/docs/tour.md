@@ -29,7 +29,7 @@ Tapping <kbd>A</kbd> loads the last save state.<br><br>Holding <kbd>A</kbd> star
 
 ### Ejecting a Game { #eject data-clip="eject.mp4" }
 
-Hold <kbd>MENU</kbd> to eject the cart.<br><br>On exit, slot creates a save state.
+Hold <kbd>MENU</kbd> to eject the cart.<br><br>On exit, cart creates a save state.
 
 ### Save States { #save-states data-clip="states.mp4" }
 
@@ -67,4 +67,4 @@ Tap <kbd>MENU</kbd> on the shelf to open settings.
 
 Closing the lid writes a save state and turns off the display. Open it and you're back in the game.
 
-Leave it shut for three minutes and slot powers off. It will resume with that save state on the next boot.
+Leave it shut for three minutes and cart powers off. It will resume with that save state on the next boot.

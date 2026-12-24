@@ -110,6 +110,11 @@ impl Platform {
         )
     }
 
+    /// Whether the console's cartridges had a different shape in different parts of the world.
+    pub fn regional(self) -> bool {
+        self.added() && self != Platform::GameGear
+    }
+
     /// Whether the console was played on a television rather than its own LCD.
     pub fn on_tv(self) -> bool {
         self.added() && self != Platform::GameGear

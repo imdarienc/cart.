@@ -24,12 +24,16 @@ There's one shelf per system, along with two special shelves, in this order:
 3. Game Boy Advance
 4. Game Boy Color
 5. Game Boy
+6. Super Nintendo
+7. NES
+8. Genesis
+9. Game Gear
 
-slot does not show empty shelves. If you only have GBA games, you only get the GBA shelf.
+cart does not show empty shelves. If you only have GBA games, you only get the GBA shelf.
 
 Game Boy Advance Video carts can be optionally placed in `Games/GBAV`. Their shelf sits behind the Game Boy Advance shelf and can be accessed by pressing <kbd>L2</kbd> / <kbd>R2</kbd> while on the GBA shelf.
 
-slot remembers which shelf and cart you were on when it gets powered off and will return there on the next boot. If you powered down while still in game it will resume that game on the next boot.
+cart remembers which shelf and cart you were on when it gets powered off and will return there on the next boot. If you powered down while still in game it will resume that game on the next boot.
 
 ## Favorites and Recents
 

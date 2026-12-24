@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Write crates/slot/src/art/added.tsv.gz, the table that finds cart art for the systems Cart adds.
+"""Write the table that finds cart art for the systems cart. adds, and the list of Famicom games.
 
-    index.py THUMBS DATS OUT
+    index.py THUMBS DATS crates/slot/src/art/added.tsv.gz
+    index.py DATS crates/slot-store/src/famicom.bin
 
 THUMBS holds a bare, blobless clone of each libretro-thumbnails repository named in REPOS (pinned to
 the commits in crates/slot/src/art/added.rs), DATS is libretro-database's metadat/no-intro folder.
@@ -13,6 +14,7 @@ resolved here, because the raw file host serves a symlink as text.
 import gzip
 import os
 import re
+import struct
 import subprocess
 import sys
 
@@ -67,6 +69,19 @@ def file_name(name):
     return re.sub(r'[&*/:`<>?\\|"]', "_", name)
 
 
+def famicom(dats, out):
+    """The checksums of the NES games sold only in Japan, which have the Famicom's cartridge."""
+    crcs = set()
+    for game in GAME.findall(open(os.path.join(dats, REPOS[0][2] + ".dat"), encoding="utf-8").read()):
+        name = re.search(r'^\s*name "(.*)"', game, re.M).group(1)
+        places = {p.strip() for tag in re.findall(r"\(([^)]*)\)", name) for p in tag.split(",")}
+        if places & {"Japan", "Asia", "Korea", "China", "Taiwan"} and not places & {"USA", "World", "Europe"}:
+            crcs |= {int(crc, 16) for crc in re.findall(r"\bcrc ([0-9A-Fa-f]{8})\b", game)}
+    with open(out, "wb") as f:
+        f.write(struct.pack(f"<{len(crcs)}I", *sorted(crcs)))
+    print(f"{len(crcs)} Famicom games")
+
+
 def main(thumbs, dats, out):
     lines = []
     for platform, repo, dat in REPOS:
@@ -94,6 +109,8 @@ def main(thumbs, dats, out):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3:
+        sys.exit(famicom(*sys.argv[1:]))
     if len(sys.argv) != 4:
         sys.exit(__doc__)
     main(*sys.argv[1:])

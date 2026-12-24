@@ -1,9 +1,10 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use slot_store::{atomic_write, Cart, Platform};
+use slot_store::{atomic_write, Cart};
 use slot_ui::house_label::{stops, Label};
 use slot_ui::hue::{fallback_hue, logo_luma};
+use slot_ui::CartKind;
 
 use super::index::Look;
 
@@ -62,26 +63,26 @@ pub fn as_png(bytes: &[u8]) -> Option<Cow<'_, [u8]>> {
     .map(Cow::Owned)
 }
 
-pub fn real_label(scan: &[u8], platform: Platform) -> Option<Vec<u8>> {
-    Label::full(&as_png(scan)?, platform).map(|l| l.png())
+pub fn real_label(scan: &[u8], kind: impl Into<CartKind>) -> Option<Vec<u8>> {
+    Label::full(&as_png(scan)?, kind).map(|l| l.png())
 }
 
 /// A label for one of the systems Cart adds, which have box art where Slot has label scans.
-pub fn box_label(boxed: &[u8], logo: Option<&[u8]>, platform: Platform) -> Option<Vec<u8>> {
+pub fn box_label(boxed: &[u8], logo: Option<&[u8]>, kind: impl Into<CartKind>) -> Option<Vec<u8>> {
     let logo = logo.and_then(as_png);
-    Label::boxed(&as_png(boxed)?, logo.as_deref(), platform).map(|l| l.png())
+    Label::boxed(&as_png(boxed)?, logo.as_deref(), kind).map(|l| l.png())
 }
 
 pub fn logo_label(
     wheel: &[u8],
     look: Option<&Look>,
     stem: &str,
-    platform: Platform,
+    kind: impl Into<CartKind>,
 ) -> Option<Vec<u8>> {
     let wheel = as_png(wheel)?;
     let wheel = &wheel[..];
     let deep = automatic_ground(wheel, look, stem);
-    Label::from_png(wheel, deep, platform, look.and_then(|l| l.band)).map(|l| l.png())
+    Label::from_png(wheel, deep, kind, look.and_then(|l| l.band)).map(|l| l.png())
 }
 
 pub fn automatic_ground(wheel: &[u8], look: Option<&Look>, stem: &str) -> [u8; 3] {

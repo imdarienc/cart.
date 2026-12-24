@@ -64,7 +64,7 @@ fn logo_art(job: &PreviewJob, size: (u32, u32), cache: &mut Cache) -> Option<Vec
         let look = job.look.as_ref();
         let auto = crate::art::make::automatic_ground(&wheel, look, &job.cart.stem);
         let band = look.and_then(|l| l.band);
-        let label = Label::from_png(&wheel, auto, job.cart.platform, band)?;
+        let label = Label::from_png(&wheel, auto, &job.cart, band)?;
         cache.logo = Some((label, auto));
     }
     let (label, auto) = cache.logo.as_mut()?;

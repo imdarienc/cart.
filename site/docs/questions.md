@@ -6,56 +6,34 @@ hide:
 
 # Anticipated Questions Answered
 
-### Which devices does slot run on?
+### Which devices does cart run on?
 
-slot supports the Anbernic RG SP, RG 34XXSP and RG 34XX.
+cart supports the Anbernic RG SP, RG 34XXSP and RG 34XX.
 
-### What about my non-3:2 devices?
+### Which systems does cart run?
 
-Use v1.16.1, find an existing fork or make a new fork to join the 100+ others.
+Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Genesis and Game Gear.
 
-slot is a dumb throwaway project that was meant to be a burnout recovery side quest.
+### How is it different from slot?
 
-The added complexity and complaints from non-3:2 users were contributing to more burnout so I am no longer supporting them.
-
-### Will slot run anything other than GBA?
-
-Yes. You can bring your GB and GBC carts to the party.
+cart is a fork of [slot](https://github.com/slot-cfw/slot) with NES, Super Nintendo, Genesis and Game Gear added. Everything else is slot's. cart is not an official slot release, so please don't take problems with it to slot.
 
 ### Where do the games come from?
 
 Your own legally obtained backups.
 
-### This is almost perfect but needs more systems. Will you add them?
+### Why did my game get a Japanese cartridge?
 
-No. I want to recreate the feeling I had playing my GBA SP as a child.
+The cartridge follows the region of the game. That comes from the file name, such as `(USA)` or `(Japan)`, and from the game itself when the name doesn't say.
 
-### RetroAchievements and cheats are the only thing keeping me from switching. Will you add them?
+### Can I pick the emulator for the added systems?
 
-No. These are two features I do not want to support.
+No. Each has one.
 
-If they matter to you, a few of the forks have added them.
+### Why do European games run fast?
 
-### The carousel sucks with a large collection. Will a list view be added?
+The screen always runs at 60 frames a second and European games were made for 50. Use the American versions.
 
-No, and that is the whole point of the carousel! Curate your games or use a different frontend.
-
-### Does slot allow you to pair Bluetooth headphones?
+### Does cart allow you to pair Bluetooth headphones?
 
 No. Use the headphone jack.
-
-### Will more shaders be added?
-
-No.
-
-### What about real deep sleep?
-
-In my testing I've found the H700's deep sleep to be both unreliable and an energy hog.
-
-Given that BaseOS boots in under 5 seconds I feel like this isn't a big loss.
-
-### Do you accept contributions?
-No. Fork it, spend 30 minutes adding unnecessary features, and make 12 Reddit posts about it.
-
-### Do you accept suggestions?
-Not anymore.

@@ -45,12 +45,12 @@ jobs:
           curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash -s "bun-v1.2.6"
 
       - name: Build the tree
-        run: task dist:device OUT="slot-${GITHUB_REF_NAME}"
+        run: task dist:device OUT="cart-${GITHUB_REF_NAME}"
 
       - name: Check what is about to ship
         run: |
           set -eu
-          out="slot-${GITHUB_REF_NAME}"
+          out="cart-${GITHUB_REF_NAME}"
           file "$out/System/slot" | grep -q aarch64
           file "$out/System/mgba_libretro.so" | grep -q aarch64
           file "$out/System/gpsp_libretro.so" | grep -q aarch64
@@ -85,7 +85,7 @@ jobs:
       - name: Play a free game in each added core, and compare what they need with Slot's own
         run: |
           set -eu
-          system="slot-${GITHUB_REF_NAME}/System"
+          system="cart-${GITHUB_REF_NAME}/System"
           sh tools/core_smoke/run.sh "$system"
           for f in slot mgba_libretro.so gambatte_libretro.so fceumm_libretro.so snes9x_libretro.so genesis_plus_gx_libretro.so; do
             echo "$f: $(readelf -V "$system/$f" | grep -oE '(GLIBC|GLIBCXX|CXXABI)_[0-9.]+' | sort -Vu | awk -F_ '{m[$1]=$2} END {for (k in m) printf "%s %s  ", k, m[k]}')"
@@ -95,7 +95,7 @@ jobs:
         id: package
         run: |
           set -eu
-          out="slot-${GITHUB_REF_NAME}"
+          out="cart-${GITHUB_REF_NAME}"
           zip="$out-h700.zip"
           zip -qry "$zip" "$out"
           echo "zip=$zip" >> "$GITHUB_OUTPUT"

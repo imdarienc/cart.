@@ -12,7 +12,7 @@ e.g. `Labels/GBA/Metroid Fusion.png` goes with `Games/GBA/Metroid Fusion.gba`.
 | Game Boy       | 1.13:1 | 1024×901       |
 | Game Boy Color | 1.13:1 | 1024×901       |
 
-slot will cache labels on the next boot after adding labels.
+cart will cache labels on the next boot after adding labels.
 
 You don't have to make these by hand and can use the [Cart Studio](https://studio.slot-cfw.fyi) to fetch and apply
 labels.
@@ -27,7 +27,7 @@ You can print a new label (requires Wi-Fi) and change the shell color and finish
 
 Drop a `.png` into `Wallpapers/` and pick it under Wallpaper in Settings → General.
 
-Random picks one of the `.png` files in `Wallpapers/` at boot, including `Slot.png` and `Slot Blur.png` unless you've deleted them. With none in `Wallpapers/`, the shelf stays plain.
+Random picks one of the `.png` files in `Wallpapers/` at boot, including `Cart.png` and `Cart Blur.png` unless you've deleted them. With none in `Wallpapers/`, the shelf stays plain.
 
 Per Shelf allows you to have a different wallpaper per shelf.
 
@@ -37,6 +37,10 @@ Per Shelf allows you to have a different wallpaper per shelf.
 | Game Boy Color         | `GBC.png`                       |
 | Game Boy Advance       | `GBA.png`                       |
 | Game Boy Advance Video | `GBAV.png`, otherwise `GBA.png` |
+| NES                    | `NES.png`                       |
+| Super Nintendo         | `SNES.png`                      |
+| Genesis                | `GENESIS.png`                   |
+| Game Gear              | `GG.png`                        |
 | Favorites              | `Favorites.png`                 |
 | Recents                | `Recents.png`                   |
 
@@ -53,9 +57,9 @@ An overlay is an image drawn over every game of a system. Use one for a frame, a
 
 Solid pixels cover the game like a frame, see-through pixels let the game show, and half see-through pixels tint it.
 
-Add one `.png` per system to `Overlays/`: `GBA.png`, `GB.png` or `GBC.png`. GBA Video uses `GBA.png`.
+Add one `.png` per system to `Overlays/`: `GBA.png`, `GB.png`, `GBC.png`, `NES.png`, `SNES.png`, `GENESIS.png` or `GG.png`. GBA Video uses `GBA.png`.
 
-Game Boy and Game Boy Color games use slot's bundled frame when there is no file.
+Game Boy and Game Boy Color games use cart's bundled frame when there is no file.
 
 ## Boot logo
 
@@ -66,10 +70,10 @@ Game Boy and Game Boy Color games use slot's bundled frame when there is no file
 
 Put a `.bmp` at `Config/bootlogo.bmp`, or upload one on Gamebit's Boot Logo page.
 
-slot will install it on the next boot, meaning you'll see it on subsequent boots.
+cart will install it on the next boot, meaning you'll see it on subsequent boots.
 
-slot copies the file as it is, without resizing it.
+cart copies the file as it is, without resizing it.
 
 Boot logos must be a 24-bit, uncompressed 720×480 `.bmp`.
 
-Delete `Config/bootlogo.bmp` to go back to the slot logo.
+Delete `Config/bootlogo.bmp` to go back to the cart logo.

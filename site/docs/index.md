@@ -1,5 +1,5 @@
 ---
-title: slot.
+title: cart.
 template: home.html
 hide:
   - navigation

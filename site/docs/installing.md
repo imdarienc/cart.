@@ -4,7 +4,7 @@ hide:
   - toc
 ---
 
-# Installing slot.
+# Installing cart.
 
 <details class="way" id="one-sd-card" open markdown>
 <summary>One SD Card</summary>
@@ -30,12 +30,12 @@ hide:
 3.  Download the latest release
     { .step-title role="heading" aria-level="3" }
 
-    Go fetch the [latest slot release](https://github.com/slot-cfw/slot/releases/latest) from GitHub.
+    Go fetch the [latest cart release](https://github.com/imdarienc/cart./releases/latest) from GitHub.
 
 4.  Copy it onto your SD card
     { .step-title role="heading" aria-level="3" }
 
-    Eject the SD card from `SD1` and connect it back to your computer. Unzip the release zip you downloaded. It holds one folder, `slot-vX.Y.Z`. Copy what's inside that folder to the root of the SD card.
+    Eject the SD card from `SD1` and connect it back to your computer. Unzip the release zip you downloaded. It holds one folder, `cart-vX.Y.Z`. Copy what's inside that folder to the root of the SD card.
 
 5.  Add your games
     { .step-title role="heading" aria-level="3" }
@@ -45,12 +45,12 @@ hide:
 
     !!! warning "ROMs must be unzipped!"
 
-        slot does not read `.zip` or `.7z` files.
+        cart does not read `.zip` or `.7z` files.
 
 6.  Re-insert the card into `SD1` and boot!
     { .step-title role="heading" aria-level="3" }
 
-    I hope you enjoy using slot!
+    Enjoy using cart!
 
 </div>
 
@@ -73,14 +73,14 @@ hide:
 2.  Download the latest release
     { .step-title role="heading" aria-level="3" }
 
-    Go fetch the [latest slot release](https://github.com/slot-cfw/slot/releases/latest) from GitHub.
+    Go fetch the [latest cart release](https://github.com/imdarienc/cart./releases/latest) from GitHub.
 
 3.  Copy it onto SD2
     { .step-title role="heading" aria-level="3" }
 
     Prepare your second SD card by formatting it to `FAT32` or `exFAT` with a `Master Boot Record (MBR)` partition scheme.
 
-    Once formatted, unzip the release zip you downloaded. It holds one folder, `slot-vX.Y.Z`. Copy what's inside that folder to the root of the second SD card.
+    Once formatted, unzip the release zip you downloaded. It holds one folder, `cart-vX.Y.Z`. Copy what's inside that folder to the root of the second SD card.
 
 4.  Add your games
     { .step-title role="heading" aria-level="3" }
@@ -90,12 +90,12 @@ hide:
 
     !!! warning "ROMs must be unzipped!"
 
-        slot does not read `.zip` or `.7z` files.
+        cart does not read `.zip` or `.7z` files.
 
 5.  Put the second card into `SD2` and boot!
     { .step-title role="heading" aria-level="3" }
 
-    I hope you enjoy using slot!
+    Enjoy using cart!
 
 </div>
 

@@ -10,11 +10,11 @@ Once you are connected to a Wi-Fi network:
 
 1. Open the menu on the shelf and pick Tools → Gamebit.
 2. The device prints a receipt with a QR code and a PIN.
-3. Scan the QR code on the receipt, or go to slot.local and enter the PIN.
+3. Scan the QR code on the receipt, or go to cart.local and enter the PIN.
 
 The PIN changes every time you open Gamebit.
 
-Some routers do not honor / support mDNS. If `slot.local` doesn't load, use the device IP shown instead.
+Some routers do not honor / support mDNS. If `cart.local` doesn't load, use the device IP shown instead.
 
 Press <kbd>B</kbd> on the device to stop Gamebit and go back to the menu.
 
@@ -53,7 +53,7 @@ The Guides tab on a game takes `.txt` files up to 4 MB. See [Game Guides](screen
 - **Video**, on Game Boy Advance, lists the Game Boy Advance Video games in `Games/GBAV`.
 - **Overlays**, on each platform, uploads and removes that system's overlay. See [Overlays](customizing.md#overlays).
 - **BIOS**, on each platform. BIOS files are optional. See [BIOS](playing.md#bios).
-- **Boot Logo**, under Customization. Upload a `.bmp`, or pick Use slot logo to go back. See [Boot logo](customizing.md#boot-logo).
+- **Boot Logo**, under Customization. Upload a `.bmp`, or pick Use cart logo to go back. See [Boot logo](customizing.md#boot-logo).
 - **Wallpapers**, under Customization. See [Wallpapers](customizing.md#wallpapers).
 
 ## Files

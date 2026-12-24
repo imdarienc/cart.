@@ -113,12 +113,13 @@ fn a_crop_of_a_box_keeps_the_title() {
     for (platform, art, aspect) in [
         (Platform::Nes, boxart(), 0.7),
         (Platform::Snes, wide_boxart(), 500.0 / 350.0),
-        (Platform::GameGear, boxart(), 0.7),
+        (Platform::Genesis, boxart(), 0.7),
     ] {
         let label = box_label(&art, Some(&green_logo()), platform).unwrap();
         let title = share(&label, |p| p[0] > 200 && p[2] < 20);
         let (_, w, h) = pixels(&label);
-        let whole = 0.2 * (w as f32 / h as f32) / aspect;
+        // A label taller than the box loses its sides, and the title keeps its share.
+        let whole = 0.2 * ((w as f32 / h as f32) / aspect).max(1.0);
         assert!((title - whole).abs() < 0.02, "{platform:?} {title} {whole}");
         assert_eq!(
             share(&label, |p| p[1] > 100),
@@ -129,10 +130,10 @@ fn a_crop_of_a_box_keeps_the_title() {
 }
 
 #[test]
-fn a_genesis_label_shows_the_logo_or_else_the_whole_box() {
-    let with = box_label(&boxart(), Some(&green_logo()), Platform::Genesis).unwrap();
+fn a_game_gear_label_shows_the_logo_or_else_the_whole_box() {
+    let with = box_label(&boxart(), Some(&green_logo()), Platform::GameGear).unwrap();
     assert!(share(&with, |p| p[1] > 200) > 0.1, "no logo");
-    let without = box_label(&boxart(), None, Platform::Genesis).unwrap();
+    let without = box_label(&boxart(), None, Platform::GameGear).unwrap();
     let (red, blue) = (
         share(&without, |p| p[0] > 200 && p[2] < 20),
         share(&without, |p| p[2] > 200 && p[0] < 20),

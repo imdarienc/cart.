@@ -71,7 +71,7 @@
         var p = heroVid.play();
         if (p && p.catch) p.catch(function(){});
       }, 1900);
-      heroVid.src = MEDIA + "main.mp4";
+      heroVid.src = MEDIA + "systems.mp4";
       heroVid.load();
     }
   }
@@ -302,20 +302,6 @@
   if (steps.length) show(steps[0]);
   showHash();
 
-  var say = document.querySelector(".say");
-  var voice = document.getElementById("say-slot");
-  if (say && voice) {
-    say.addEventListener("click", function(){
-      voice.currentTime = 0;
-      var playing = voice.play();
-      if (playing && playing.catch) playing.catch(function(){});
-    });
-    voice.addEventListener("play", function(){ say.classList.add("is-playing"); });
-    ["pause", "ended"].forEach(function(e){
-      voice.addEventListener(e, function(){ say.classList.remove("is-playing"); });
-    });
-  }
-
 })();
 
 (function(){
@@ -540,24 +526,5 @@
   cart.addEventListener("click", eject);
   document.addEventListener("keydown", function(e){
     if (e.key === "Escape" && stage) insert();
-  });
-})();
-
-(function(){
-  "use strict";
-
-  var KEY = "notice:slot-advance";
-  var notice = document.getElementById("notice");
-  if (!notice) return;
-  try { if (localStorage.getItem(KEY) === "dismissed") return; } catch (e) {}
-  notice.hidden = false;
-  var root = document.documentElement.style;
-  var fit = function(){ root.setProperty("--notice-h", notice.hidden ? "0px" : notice.offsetHeight + "px"); };
-  fit();
-  addEventListener("resize", fit);
-  document.getElementById("notice-close").addEventListener("click", function(){
-    try { localStorage.setItem(KEY, "dismissed"); } catch (e) {}
-    notice.hidden = true;
-    fit();
   });
 })();

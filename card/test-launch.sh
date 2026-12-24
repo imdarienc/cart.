@@ -137,7 +137,7 @@ launch
 [ -f "$TMP/card/System/bezels/640x480.png" ] || fail "a nested file was not moved into System"
 [ ! -e "$TMP/card/System/stale.txt" ] || fail "a file the release does not ship was kept"
 [ ! -e "$TMP/card/System.new" ] || fail "System.new was left behind"
-grep -q "UPDATING SLOT" "$TMP/splash.log" 2>/dev/null || fail "no UPDATING SLOT toast"
+grep -q "UPDATING CART" "$TMP/splash.log" 2>/dev/null || fail "no UPDATING CART toast"
 grep -q "UPDATE COMPLETE" "$TMP/splash.log" 2>/dev/null || fail "no UPDATE COMPLETE toast"
 [ "$(grep -c sync "$TMP/sync.log" 2>/dev/null)" -ge 2 ] || fail "the swap did not sync before and after clearing System.new"
 

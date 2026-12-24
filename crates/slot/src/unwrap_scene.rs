@@ -6,8 +6,7 @@ use std::thread;
 use crate::app::App;
 use slot_gfx::{Canvas, Compositor, Draw, TexId};
 use slot_input::Millis;
-use slot_store::Platform;
-use slot_ui::{box_size, cart_box, foot_y, rest_y, CART_H, MOUTH_H};
+use slot_ui::{box_size, cart_box, foot_y, rest_y, CartKind, CART_H, MOUTH_H};
 
 const SHAKE_END: Millis = 520;
 const LID_AT: Millis = 520;
@@ -139,31 +138,33 @@ impl UnwrapScene {
     }
 }
 
-fn box_scale(platform: Platform) -> f32 {
-    box_size(platform).0 as f32 / LID_W
+fn box_scale(kind: impl Into<CartKind>) -> f32 {
+    box_size(kind).0 as f32 / LID_W
 }
 
-pub fn body_width(platform: Platform) -> f32 {
-    BODY_W * box_scale(platform)
+pub fn body_width(kind: impl Into<CartKind>) -> f32 {
+    BODY_W * box_scale(kind)
 }
 
-pub fn rim_y(canvas: Canvas, platform: Platform) -> f32 {
-    foot_y(canvas, cart_box(platform).1 as f32) - BODY_H * box_scale(platform)
+pub fn rim_y(canvas: Canvas, kind: impl Into<CartKind>) -> f32 {
+    let kind = kind.into();
+    foot_y(canvas, cart_box(kind).1 as f32) - BODY_H * box_scale(kind)
 }
 
 pub fn footer_top(canvas: Canvas) -> f32 {
     canvas.h - MOUTH_H
 }
 
-pub fn cart_rect(cart: (f32, f32), platform: Platform, canvas: Canvas) -> [f32; 4] {
+pub fn cart_rect(cart: (f32, f32), kind: impl Into<CartKind>, canvas: Canvas) -> [f32; 4] {
+    let kind = kind.into();
     let (scale, off) = cart;
-    let (cw, ch) = cart_box(platform);
+    let (cw, ch) = cart_box(kind);
     let (cw, ch) = (cw as f32, ch as f32);
     let small = (1.0 - scale) / (1.0 - CART_SMALL);
     let size = mix(1.0, START_H / ch, small);
     let (w, h) = (cw * size, ch * size);
     let rest = rest_y(canvas, ch) + ch / 2.0;
-    let mid = mix(rest, rim_y(canvas, platform), small) + off * START_H;
+    let mid = mix(rest, rim_y(canvas, kind), small) + off * START_H;
     [canvas.centred(w), mid - h / 2.0, w, h]
 }
 
@@ -240,15 +241,15 @@ fn piece(m: Aff, rect: [f32; 4], limit: f32, tex: TexId, alpha: f32) -> Option<D
 pub fn unwrap_draws(
     frame: &UnwrapFrame,
     tex: &UnwrapTextures,
-    gift: (Platform, &str),
+    gift: (impl Into<CartKind>, &str),
     cart: impl FnOnce([f32; 4], &mut Vec<Draw>),
     canvas: Canvas,
     out: &mut Vec<Draw>,
 ) {
-    let (platform, _) = gift;
-    let k = box_scale(platform);
+    let kind = gift.0.into();
+    let k = box_scale(kind);
     let mid = canvas.w / 2.0;
-    let foot = foot_y(canvas, cart_box(platform).1 as f32);
+    let foot = foot_y(canvas, cart_box(kind).1 as f32);
     let floor = foot + frame.box_drop;
     let clip = footer_top(canvas);
     let limit = (clip - floor) / k;
@@ -257,7 +258,7 @@ pub fn unwrap_draws(
         .then(Aff::scale(k, k));
     if frame.glow > 0.0 {
         let (w, h) = (GLOW_SIZE.0 * k, GLOW_SIZE.1 * k);
-        let y = rim_y(canvas, platform) - GLOW_ABOVE * k + frame.box_drop;
+        let y = rim_y(canvas, kind) - GLOW_ABOVE * k + frame.box_drop;
         let rect = [mid - w / 2.0, y - h / 2.0, w, h];
         out.extend(piece(
             Aff::shift(0.0, 0.0),
@@ -272,7 +273,7 @@ pub fn unwrap_draws(
         out.extend(piece(base, INSIDE_RECT, limit, tex.inside, frame.box_alpha));
     }
     if let Some(c) = frame.cart {
-        cart(cart_rect(c, platform, canvas), out);
+        cart(cart_rect(c, kind, canvas), out);
     }
     if shown {
         out.extend(piece(base, BODY_RECT, limit, tex.body, frame.box_alpha));
@@ -398,9 +399,10 @@ impl Sheet {
     }
 }
 
-pub fn box_face(art: &UnwrapArt, platform: Platform) -> Vec<u8> {
-    let (w, h) = box_size(platform);
-    let k = box_scale(platform);
+pub fn box_face(art: &UnwrapArt, kind: impl Into<CartKind>) -> Vec<u8> {
+    let kind = kind.into();
+    let (w, h) = box_size(kind);
+    let k = box_scale(kind);
     let mut sheet = Sheet {
         px: vec![0.0; (w * h * 4) as usize],
         w,
@@ -435,17 +437,17 @@ impl UnwrapTextures {
 
 enum Built {
     Art(Arc<UnwrapArt>),
-    Face(Platform, Vec<u8>),
+    Face(CartKind, Vec<u8>),
 }
 
 struct GiftWorker {
-    jobs: Sender<Platform>,
+    jobs: Sender<CartKind>,
     built: Receiver<Built>,
 }
 
 impl GiftWorker {
     fn spawn() -> GiftWorker {
-        let (jobs, inbox) = mpsc::channel::<Platform>();
+        let (jobs, inbox) = mpsc::channel::<CartKind>();
         let (outbox, built) = mpsc::channel();
         let spawned = thread::Builder::new()
             .name("slot-gift-art".into())
@@ -455,9 +457,9 @@ impl GiftWorker {
                     return;
                 };
                 let _ = outbox.send(Built::Art(art.clone()));
-                for platform in inbox {
-                    let face = box_face(&art, platform);
-                    let _ = outbox.send(Built::Face(platform, face));
+                for kind in inbox {
+                    let face = box_face(&art, kind);
+                    let _ = outbox.send(Built::Face(kind, face));
                 }
             });
         if let Err(e) = spawned {
@@ -470,8 +472,8 @@ impl GiftWorker {
 #[derive(Default)]
 pub struct GiftBoxes {
     worker: Option<GiftWorker>,
-    faces: Vec<(Platform, TexId)>,
-    asked: Vec<Platform>,
+    faces: Vec<(CartKind, TexId)>,
+    asked: Vec<CartKind>,
     free: Vec<TexId>,
 }
 
@@ -479,8 +481,8 @@ impl GiftBoxes {
     fn place(&mut self, app: &mut App, c: &mut Compositor, built: Built) {
         match built {
             Built::Art(art) => app.set_unwrap_tex(UnwrapTextures::upload(c, &art)),
-            Built::Face(platform, rgba) => {
-                let (w, h) = box_size(platform);
+            Built::Face(kind, rgba) => {
+                let (w, h) = box_size(kind);
                 let tex = match self.free.pop() {
                     Some(tex) => {
                         c.update_texture(tex, w, h, &rgba);
@@ -488,16 +490,16 @@ impl GiftBoxes {
                     }
                     None => c.create_texture(w, h, &rgba),
                 };
-                self.asked.retain(|p| *p != platform);
-                self.faces.push((platform, tex));
+                self.asked.retain(|p| *p != kind);
+                self.faces.push((kind, tex));
             }
         }
     }
 
     fn shed(&mut self, app: &App) {
         let free = &mut self.free;
-        self.faces.retain(|(platform, tex)| {
-            let held = app.gifts_on(*platform);
+        self.faces.retain(|(kind, tex)| {
+            let held = app.gifts_on(kind.platform);
             if !held {
                 free.push(*tex);
             }
@@ -515,15 +517,18 @@ impl GiftBoxes {
             self.place(app, c, b);
         }
         self.shed(app);
-        for (i, (platform, _)) in app.gift_wants() {
-            match self.faces.iter().find(|(p, _)| *p == platform) {
+        for (i, _) in app.gift_wants() {
+            let Some(kind) = app.kind_at(i) else {
+                continue;
+            };
+            match self.faces.iter().find(|(p, _)| *p == kind) {
                 Some((_, tex)) => app.set_gift_box(i, *tex),
-                None if self.asked.contains(&platform) => {}
+                None if self.asked.contains(&kind) => {}
                 None => {
                     if let Some(worker) = &self.worker {
-                        let _ = worker.jobs.send(platform);
+                        let _ = worker.jobs.send(kind);
                     }
-                    self.asked.push(platform);
+                    self.asked.push(kind);
                 }
             }
         }

@@ -120,7 +120,7 @@ Double tap <kbd>MENU</kbd>
 :   Open the [save state switcher](save-states.md)
 
 <kbd>SELECT</kbd> + <kbd>MENU</kbd>
-:   Link with another device running `slot`.
+:   Link with another device running `cart`.
 
 <kbd>SELECT</kbd> + <kbd>R1</kbd>
 :   Save state

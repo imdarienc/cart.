@@ -59,7 +59,7 @@ fn bare() -> bool {
 impl HostSurface {
     pub fn new(events: &ActiveEventLoop) -> Result<Self, GfxError> {
         let mut attrs = Window::default_attributes()
-            .with_title("slot.")
+            .with_title("cart.")
             .with_inner_size(winit::dpi::PhysicalSize::<u32>::from(size()));
         if bare() {
             attrs = attrs.with_decorations(false);
@@ -142,7 +142,7 @@ fn bottom_window(
     context: &PossiblyCurrentContext,
 ) -> Result<(Window, GlWindowSurface), GfxError> {
     let mut attrs = Window::default_attributes()
-        .with_title("slot. bottom screen")
+        .with_title("cart. bottom screen")
         .with_inner_size(winit::dpi::PhysicalSize::<u32>::from(size()));
     if let Ok(at) = top.outer_position() {
         let below = at.y + top.outer_size().height as i32;

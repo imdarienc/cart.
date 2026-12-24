@@ -1,7 +1,8 @@
 use resvg::tiny_skia::{FilterQuality, IntSize, Pixmap, PixmapPaint, Transform};
+#[cfg(any(test, feature = "nds"))]
 use slot_store::Platform;
 
-use crate::silhouette::GbShell;
+use crate::silhouette::{CartKind, GbShell};
 use crate::{art, hue};
 
 const GLANCE_W: usize = 32;
@@ -19,29 +20,24 @@ pub const DS_W: u32 = 1024;
 #[cfg(feature = "nds")]
 pub const DS_H: u32 = 1104;
 
-pub fn size(platform: Platform) -> (u32, u32) {
-    match platform {
-        Platform::Gba | Platform::Gbav => (W, H),
+pub fn size(kind: impl Into<CartKind>) -> (u32, u32) {
+    let kind = kind.into();
+    if let Some(shell) = kind.shell {
+        return added_size(shell);
+    }
+    match kind.platform {
         #[cfg(feature = "nds")]
         Platform::Nds => (DS_W, DS_H),
-        Platform::Gb | Platform::Gbc => (GB_W, GB_H),
-        Platform::Nes | Platform::Snes | Platform::Genesis | Platform::GameGear => {
-            let (_, _, w, h) = added_well(platform);
-            (w * 4, h * 4)
-        }
+        _ if kind.wide() => (W, H),
+        _ => (GB_W, GB_H),
     }
 }
 
-fn added_well(platform: Platform) -> (u32, u32, u32, u32) {
-    crate::cart::pak_label(GbShell::added(platform).unwrap_or(GbShell::Notched))
+/// An added system's label is made at four times its well.
+fn added_size(shell: GbShell) -> (u32, u32) {
+    let (_, _, w, h) = crate::cart::pak_label(shell);
+    (w * 4, h * 4)
 }
-
-const ADDED: [Platform; 4] = [
-    Platform::Nes,
-    Platform::Snes,
-    Platform::Genesis,
-    Platform::GameGear,
-];
 
 const BOX_W_OF: f32 = 920.0 / W as f32;
 const BOX_H_OF: f32 = 423.0 / 640.0;
@@ -198,7 +194,7 @@ impl Band {
 
 fn shown(lw: u32, lh: u32) -> (u32, u32, u32, u32) {
     // An added system's label is drawn at its well's own shape, so all of it shows.
-    if ADDED.iter().any(|p| size(*p) == (lw, lh)) {
+    if GbShell::ALL[2..].iter().any(|s| added_size(*s) == (lw, lh)) {
         return (0, 0, lw, lh);
     }
     let (ww, wh) = if (lw, lh) == (W, H) {
@@ -388,10 +384,10 @@ const SCENE_UNDER: f32 = 0.5;
 const BOX_TOP: f32 = 0.0;
 const SCENE_TOP: f32 = 0.42;
 
-/// Whether a box label for the platform is a scene with the logo over it.
-pub fn box_wants_logo(platform: Platform) -> bool {
+/// Whether a box label for the cart is a scene with the logo over it.
+pub fn box_wants_logo(kind: impl Into<CartKind>) -> bool {
     const TALL_BOX: f32 = 0.7;
-    let (lw, lh) = size(platform);
+    let (lw, lh) = size(kind);
     TALL_BOX / (lw as f32 / lh as f32) < SCENE_UNDER
 }
 
@@ -486,11 +482,11 @@ impl Label {
     pub fn from_png(
         png: &[u8],
         deep: [u8; 3],
-        platform: Platform,
+        kind: impl Into<CartKind>,
         band: Option<Band>,
     ) -> Option<Label> {
         let (logo, w, h) = art::decode_png_bytes(png)?;
-        let (lw, lh) = size(platform);
+        let (lw, lh) = size(kind);
         let rgba = compose(&logo, w, h, lw, lh, deep, pale_for(deep), band);
         Some(Label {
             logo: Some((logo, w, h)),
@@ -502,9 +498,9 @@ impl Label {
         })
     }
 
-    pub fn full(png: &[u8], platform: Platform) -> Option<Label> {
+    pub fn full(png: &[u8], kind: impl Into<CartKind>) -> Option<Label> {
         let (art, w, h) = art::decode_png_bytes(png)?;
-        let (lw, lh) = size(platform);
+        let (lw, lh) = size(kind);
         let mut rgba = art::cover_rgba(&art, w, h, lw, lh)?;
         flatten(&mut rgba);
         Some(Label {
@@ -520,9 +516,9 @@ impl Label {
     /// A label made from a game's box art. The title is at the top of nearly every box, so a crop
     /// keeps the top. Where the label is much wider than the box a crop would lose the title, so it
     /// is a scene from the middle of the box with the game's logo over it, as those carts have.
-    pub fn boxed(png: &[u8], logo: Option<&[u8]>, platform: Platform) -> Option<Label> {
+    pub fn boxed(png: &[u8], logo: Option<&[u8]>, kind: impl Into<CartKind>) -> Option<Label> {
         let (art, w, h) = art::decode_png_bytes(png)?;
-        let (lw, lh) = size(platform);
+        let (lw, lh) = size(kind);
         let shown = (w as f32 / h as f32) / (lw as f32 / lh as f32);
         let logo = logo.and_then(art::decode_png_bytes);
         let mut rgba = match (shown < SCENE_UNDER, &logo) {

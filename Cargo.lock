@@ -2364,6 +2364,7 @@ version = "0.1.0"
 name = "slot-store"
 version = "0.1.0"
 dependencies = [
+ "crc32fast",
  "libc",
  "tempfile",
  "unicode-normalization",

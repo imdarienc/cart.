@@ -124,9 +124,13 @@ fn wallpaper_cycles_none_random_per_shelf_then_the_folder_and_saves() {
     assert_eq!(a.quick_menu(), Some(QuickRow::Wallpaper));
     assert_eq!(
         a.resolved_wallpaper(),
-        WallpaperPick::File("Slot.png".into()),
-        "a new card did not start on Slot.png"
+        WallpaperPick::File("Cart.png".into()),
+        "a new card did not start on Cart.png"
     );
+    for name in ["Crt.png", "Default.png"] {
+        press(&mut a, Btn::Right);
+        assert_eq!(a.resolved_wallpaper(), WallpaperPick::File(name.into()));
+    }
     press(&mut a, Btn::Right);
     assert_eq!(a.resolved_wallpaper(), WallpaperPick::None);
     assert_eq!(read_slot_state(d.path()).wallpaper, WallpaperPick::None);
@@ -140,10 +144,10 @@ fn wallpaper_cycles_none_random_per_shelf_then_the_folder_and_saves() {
     for name in [
         "a.png",
         "b.png",
+        "Cart Blur.png",
+        "Cart.png",
         "Crt.png",
         "Default.png",
-        "Slot Blur.png",
-        "Slot.png",
     ] {
         press(&mut a, Btn::Right);
         assert_eq!(a.resolved_wallpaper(), WallpaperPick::File(name.into()));
@@ -151,7 +155,7 @@ fn wallpaper_cycles_none_random_per_shelf_then_the_folder_and_saves() {
     press(&mut a, Btn::Left);
     assert_eq!(
         a.resolved_wallpaper(),
-        WallpaperPick::File("Slot Blur.png".into())
+        WallpaperPick::File("Crt.png".into())
     );
     press(&mut a, Btn::A);
     assert_eq!(

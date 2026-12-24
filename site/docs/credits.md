@@ -8,12 +8,17 @@ hide:
 
 # Credits
 
+cart is a fork of [slot](https://github.com/slot-cfw/slot), which made nearly all of what you see here.
+
 ## Design
 
 <div class="keys" markdown>
 
 Skeuomorphic UI
 :   [Markus](https://github.com/MarkusMaribu)
+
+NES, Super Nintendo and Genesis cartridges
+:   Shaded from [RetroXR](https://github.com/RetroXR/RetroXR)'s measured models by Ryan McClelland, under GPL-3.0
 
 </div>
 
@@ -22,7 +27,7 @@ Skeuomorphic UI
 <div class="keys" markdown>
 
 Emulation
-:   [mGBA](https://mgba.io), [gpSP](https://github.com/libretro/gpsp) and [Gambatte](https://github.com/libretro/gambatte-libretro)
+:   [mGBA](https://mgba.io), [gpSP](https://github.com/libretro/gpsp), [Gambatte](https://github.com/libretro/gambatte-libretro), [FCEUmm](https://github.com/libretro/libretro-fceumm), [Snes9x](https://github.com/libretro/snes9x) and [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX)
 
 Underlying OS
 :   [BaseOS](https://github.com/pvaibhav/BaseOS) by [Prashant Vaibhav](https://github.com/pvaibhav)
@@ -58,10 +63,10 @@ Symbols
 <div class="keys" markdown>
 
 Cartridge sounds
-:   A recording of me shoving a cartridge into my childhood GBA
+:   slot's recording of a cartridge going into a childhood GBA
 
 </div>
 
-<p class="credits-fine">Game Boy is a trademark of Nintendo. slot is not affiliated with Nintendo.</p>
+<p class="credits-fine">Game Boy is a trademark of Nintendo. Genesis, Mega Drive and Game Gear are trademarks of Sega. cart is not affiliated with Nintendo, Sega or slot.</p>
 
 </div>

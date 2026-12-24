@@ -21,7 +21,7 @@ fn a_card_with_games_wins() {
 fn a_card_without_games_is_skipped() {
     let d = tempfile::tempdir().unwrap();
     card(d.path(), "33AC-1403", false);
-    assert_eq!(android_root(d.path()), d.path().join("emulated/0/Slot"));
+    assert_eq!(android_root(d.path()), d.path().join("emulated/0/Cart"));
 }
 
 #[test]
@@ -29,7 +29,7 @@ fn emulated_and_self_are_never_the_card() {
     let d = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(d.path().join("emulated/Games")).unwrap();
     std::fs::create_dir_all(d.path().join("self/Games")).unwrap();
-    assert_eq!(android_root(d.path()), d.path().join("emulated/0/Slot"));
+    assert_eq!(android_root(d.path()), d.path().join("emulated/0/Cart"));
 }
 
 #[test]
@@ -38,7 +38,7 @@ fn a_link_is_never_the_card() {
     let elsewhere = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(elsewhere.path().join("Games")).unwrap();
     std::os::unix::fs::symlink(elsewhere.path(), d.path().join("sdcard0")).unwrap();
-    assert_eq!(android_root(d.path()), d.path().join("emulated/0/Slot"));
+    assert_eq!(android_root(d.path()), d.path().join("emulated/0/Cart"));
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn two_cards_pick_the_first_by_name() {
 #[test]
 fn no_card_falls_back_to_internal_slot() {
     let d = tempfile::tempdir().unwrap();
-    assert_eq!(android_root(d.path()), d.path().join("emulated/0/Slot"));
+    assert_eq!(android_root(d.path()), d.path().join("emulated/0/Cart"));
 }
 
 #[test]

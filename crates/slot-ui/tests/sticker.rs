@@ -237,7 +237,7 @@ fn the_ds_label_carries_the_same_facts_as_the_sp_label() {
         "MADE IN ITHACA",
         "S/LOT-USA",
         "RUSS APPROVED",
-        "FOR CONSUMER SERVICE: SLOT-CFW.FYI",
+        "FOR CONSUMER SERVICE: GITHUB.COM/IMDARIENC/CART.",
         "BRANDON T. KOWALSKI",
     ] {
         assert!(

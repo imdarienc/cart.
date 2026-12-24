@@ -155,7 +155,7 @@ fn from(ip: Ipv4Addr) -> SocketAddr {
 #[test]
 fn slot_numbers_its_name_like_avahi_and_never_takes_the_device_name() {
     let all: Vec<String> = names().collect();
-    assert_eq!(all[..3], ["slot", "slot-2", "slot-3"]);
+    assert_eq!(all[..3], ["cart", "cart-2", "cart-3"]);
     assert_eq!(all.len(), 9);
 }
 
@@ -281,5 +281,5 @@ fn a_started_responder_names_a_host() {
         return;
     };
     let host = first.host();
-    assert!(host == "SLOT.LOCAL" || host.starts_with("SLOT-"), "{host}");
+    assert!(host == "CART.LOCAL" || host.starts_with("CART-"), "{host}");
 }

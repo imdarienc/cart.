@@ -1,7 +1,6 @@
 import base64
-import json
+import io
 import math
-import subprocess
 import tempfile
 from pathlib import Path
 
@@ -24,11 +23,11 @@ CARTS = {
 }
 
 BADGES = [
-    {"name": "release", "case": "all", "cart": "gba", "shell": "#7c5ce0", "caption": "download", "value": "v1.15.3"},
+    {"name": "release", "case": "all", "cart": "gba", "shell": "#7c5ce0", "caption": "download", "value": "Latest"},
     {"name": "guide", "case": "all", "cart": "gba", "shell": "#b8202f", "caption": "read the", "value": "Guide"},
-    {"name": "discord", "case": "all", "cart": "gba", "shell": "#2f5cc0", "caption": "chat on", "value": "Discord"},
-    {"name": "stars", "case": "all", "cart": "gba", "shell": "#f2c230", "caption": "stars", "value": "325"},
-    {"name": "downloads", "case": "all", "cart": "gba", "shell": "#1e9c5a", "caption": "downloads", "value": "11.2k"},
+    {"name": "systems", "case": "all", "cart": "gba", "shell": "#2f5cc0", "caption": "all seven", "value": "Systems"},
+    {"name": "install", "case": "all", "cart": "gba", "shell": "#f2c230", "caption": "how to", "value": "Install"},
+    {"name": "slot", "case": "all", "cart": "gba", "shell": "#1e9c5a", "caption": "built on", "value": "slot."},
 ]
 
 CAPTION_SIZE = 8.5
@@ -63,13 +62,13 @@ def baseline(size):
 
 
 def shrink(src, width):
-    with tempfile.TemporaryDirectory() as tmp:
-        out = Path(tmp) / "s.png"
-        subprocess.run([
-            "magick", str(src), "-resize", f"{width * 2}x>", "-depth", "8", "-strip", str(out),
-        ], check=True)
-        subprocess.run(["pngquant", "--force", "--quality", "70-95", "--speed", "1", "--ext", ".png", str(out)], check=True)
-        return out.read_bytes()
+    img = Image.open(src).convert("RGBA")
+    w = round(width * 2)
+    if img.width > w:
+        img = img.resize((w, round(img.height * w / img.width)), Image.LANCZOS)
+    out = io.BytesIO()
+    img.quantize(256, method=Image.Quantize.FASTOCTREE).save(out, "PNG", optimize=True)
+    return out.getvalue()
 
 
 CLEAR_ALPHA = 204 / 255
@@ -137,13 +136,9 @@ STRIP = 58 * 2 / 3 * CASE_W / HERO_W
 
 
 def plastic():
-    with tempfile.TemporaryDirectory() as tmp:
-        out = Path(tmp) / "p.jpg"
-        subprocess.run([
-            "magick", str(ROOT / "site" / "docs" / "assets" / "footer-plastic.png"),
-            "-quality", "82", "-strip", str(out),
-        ], check=True)
-        return "data:image/jpeg;base64," + base64.b64encode(out.read_bytes()).decode()
+    out = io.BytesIO()
+    Image.open(ROOT / "site" / "docs" / "assets" / "footer-plastic.png").convert("RGB").save(out, "JPEG", quality=82)
+    return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()
 
 
 PLASTIC = plastic()
@@ -244,47 +239,26 @@ def layout():
     return out
 
 
-def badge(b, gx, first, last, tall, value=None, template=False):
+def badge(b, gx, first, last, tall):
     cart = b["cart"]
     w, h = size(b)
     png = tinted(cart, b["shell"], w)
     lx, ly, lw, lh = CARTS[cart]["label"]
     label = (lx * w, ly * h, lw * w, lh * h)
     cap_d, cap_w = glyph_run(b["caption"].upper(), CAPTION_SIZE, CAPTION_TRACK)
-    val = value if value is not None else b["value"]
+    val = b["value"]
     val_d, val_w = glyph_run(val, VALUE_SIZE, VALUE_TRACK)
     cx = label[0] + label[2] / 2
     top = label[1] + (label[3] - (CAPTION_SIZE + GAP + VALUE_SIZE)) / 2
     cap_y = top + baseline(CAPTION_SIZE)
     val_y = top + CAPTION_SIZE + GAP + baseline(VALUE_SIZE)
     val_x = f"{cx - val_w / 2:.2f}"
-    if template:
-        val_d, val_x = "@@D@@", "@@X@@"
-        kit_cx[b["name"]] = round(cx, 2)
     value_el = f'<path transform="translate({val_x} {val_y:.2f})" fill="#f4f5f9" d="{val_d}"/>'
-    if template:
-        value_el = f'<g transform="translate({val_x} {val_y:.2f})" fill="#f4f5f9">{val_d}</g>'
     body = (
         f'<path transform="translate({cx - cap_w / 2:.2f} {cap_y:.2f})" fill="#9a9ba8" d="{cap_d}"/>'
         + value_el
     )
     return tile(cart_svg(png, w, h, label, body), w, h, gx, first, last, tall)[0]
-
-
-kit_cx = {}
-
-
-def worker_kit():
-    kit = {"glyphs": {}, "badges": {}, "cx": kit_cx}
-    for ch in "0123456789.kMv":
-        d, adv = glyph_run(ch, VALUE_SIZE, 0)
-        kit["glyphs"][ch] = {"d": d, "w": round(adv, 3)}
-    kit["track"] = VALUE_TRACK * VALUE_SIZE
-    for b, gx, first, last, tall in layout():
-        if b["name"] not in ("stars", "downloads", "release"):
-            continue
-        kit["badges"][b["name"]] = badge(b, gx, first, last, tall, value="0", template=True)
-    return kit
 
 
 def main():
@@ -293,7 +267,6 @@ def main():
         old.unlink()
     for b, gx, first, last, tall in layout():
         (OUT / f"{b['name']}.svg").write_text(badge(b, gx, first, last, tall))
-    (ROOT / "tools" / "badges" / "kit.json").write_text(json.dumps(worker_kit()))
 
 
 main()

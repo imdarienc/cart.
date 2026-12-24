@@ -71,7 +71,7 @@ pub fn android_root(storage: &Path) -> PathBuf {
     volumes
         .into_iter()
         .next()
-        .unwrap_or_else(|| storage.join("emulated/0/Slot"))
+        .unwrap_or_else(|| storage.join("emulated/0/Cart"))
 }
 
 pub fn ensure(root: &Path) {

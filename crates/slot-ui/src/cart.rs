@@ -6,7 +6,7 @@ use crate::art;
 use crate::bitmaps::{self, Mould};
 use crate::board::{BOARD_H, BOARD_W};
 use crate::shell::{shell_for, Finish, Shell};
-use crate::silhouette::{cart_mask, gb_cart_mask, GbShell};
+use crate::silhouette::{cart_mask, gb_cart_mask, CartKind, GbShell};
 use crate::text;
 
 pub use crate::bitmaps::{GBA_CART_H as CART_H, GBA_CART_W as CART_W, GB_CART_H, GB_CART_W};
@@ -42,27 +42,41 @@ pub const GBC_LABEL_Y: u32 = 110;
 pub const GBC_LABEL_W: u32 = 223;
 pub const GBC_LABEL_H: u32 = 199;
 
-/// The label wells of the added systems' carts, as drawn by `tools/added_carts/draw.py`.
-const NES_LABEL: (u32, u32, u32, u32) = (78, 14, 212, 236);
-const SNES_LABEL: (u32, u32, u32, u32) = (68, 16, 224, 122);
-const GENESIS_LABEL: (u32, u32, u32, u32) = (62, 40, 236, 124);
-const GG_LABEL: (u32, u32, u32, u32) = (44, 84, 224, 206);
-
 /// A pak's label well, as x, y, width and height on its canvas.
 pub fn pak_label(shell: GbShell) -> (u32, u32, u32, u32) {
     match shell {
         GbShell::Notched => (GB_LABEL_X, GB_LABEL_Y, GB_LABEL_W, GB_LABEL_H),
         GbShell::Rounded => (GBC_LABEL_X, GBC_LABEL_Y, GBC_LABEL_W, GBC_LABEL_H),
-        GbShell::Nes => NES_LABEL,
-        GbShell::Snes => SNES_LABEL,
-        GbShell::Genesis => GENESIS_LABEL,
-        GbShell::GameGear => GG_LABEL,
+        // The wells tools/added_carts/draw.py drew, as it prints them.
+        GbShell::Nes => (126, 4, 138, 224),
+        GbShell::Famicom => (40, 26, 279, 133),
+        GbShell::Snes => (80, 6, 200, 89),
+        GbShell::SuperFamicom => (52, 10, 256, 88),
+        GbShell::Genesis => (63, 7, 234, 189),
+        GbShell::MegaDrive => (50, 2, 259, 179),
+        GbShell::GameGear => (33, 106, 246, 166),
     }
 }
 
-/// How wide an added system's label is on its cart.
-pub fn pak_label_width(platform: Platform) -> u32 {
-    GbShell::added(platform).map_or(GB_LABEL_W, |shell| pak_label(shell).2)
+/// The radii of a label's top and bottom corners, for the ones that are not square.
+fn label_corners(shell: GbShell) -> Option<(u32, u32)> {
+    match shell {
+        GbShell::Notched | GbShell::Rounded | GbShell::Snes => None,
+        GbShell::Nes => Some((0, 4)),
+        GbShell::Famicom => Some((6, 6)),
+        GbShell::SuperFamicom => Some((8, 8)),
+        GbShell::Genesis => Some((0, 6)),
+        GbShell::MegaDrive => Some((0, 13)),
+        GbShell::GameGear => Some((30, 6)),
+    }
+}
+
+fn pak_label_mask(shell: GbShell) -> Option<&'static [u8]> {
+    static MASKS: [std::sync::OnceLock<Vec<u8>>; GbShell::COUNT] =
+        [const { std::sync::OnceLock::new() }; GbShell::COUNT];
+    let corners = label_corners(shell)?;
+    let (_, _, w, h) = pak_label(shell);
+    Some(MASKS[shell as usize].get_or_init(|| bitmaps::round_label_mask(w, h, corners)))
 }
 
 const PAD: u32 = 10;
@@ -121,7 +135,7 @@ fn label_cover(s: &Spec, x: u32, y: u32) -> u32 {
 
 pub fn folder_gb_shell(cart: &Cart) -> Option<GbShell> {
     match cart.platform {
-        p if p.added() => GbShell::added(p),
+        p if p.added() => GbShell::added_for(cart),
         Platform::Gba | Platform::Gbav => None,
         #[cfg(feature = "nds")]
         Platform::Nds => None,
@@ -148,7 +162,7 @@ pub fn shelf_shape(cart: &Cart) -> (Option<GbShell>, bool) {
     let shell = crate::shell::indexed_shell(cart);
     let outline = cart.shell.map(|c| c.outline);
     let shape = match (cart.platform, outline) {
-        (p, _) if p.added() => GbShell::added(p),
+        (p, _) if p.added() => GbShell::added_for(cart),
         (Platform::Gba | Platform::Gbav, _) => None,
         #[cfg(feature = "nds")]
         (Platform::Nds, _) => None,
@@ -165,7 +179,7 @@ pub fn shelf_shape(cart: &Cart) -> (Option<GbShell>, bool) {
 
 pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
     match cart.platform {
-        p if p.added() => GbShell::added(p),
+        p if p.added() => GbShell::added_for(cart),
         Platform::Gba | Platform::Gbav => None,
         #[cfg(feature = "nds")]
         Platform::Nds => None,
@@ -225,13 +239,10 @@ fn spec(shape: Shape) -> Spec {
             mould: match shell {
                 GbShell::Notched => Mould::Notched,
                 GbShell::Rounded => Mould::Rounded,
-                GbShell::Nes => Mould::Nes,
-                GbShell::Snes => Mould::Snes,
-                GbShell::Genesis => Mould::Genesis,
-                GbShell::GameGear => Mould::GameGear,
+                added => Mould::Added(added),
             },
             paint: bitmaps::pak_cart(shell),
-            label_mask: None,
+            label_mask: pak_label_mask(shell),
         },
         #[cfg(feature = "nds")]
         Shape::Ds => Spec {
@@ -250,29 +261,27 @@ pub const SEATED_W: u32 = 240;
 const SEATED_H: u32 = 141;
 const GB_SEATED_H: u32 = 259;
 
-pub fn seated_box(platform: Platform) -> (u32, u32) {
-    match platform {
-        Platform::Gba | Platform::Gbav | Platform::Snes | Platform::Genesis => (SEATED_W, SEATED_H),
+pub fn seated_box(kind: impl Into<CartKind>) -> (u32, u32) {
+    let kind = kind.into();
+    match kind.platform {
         #[cfg(feature = "nds")]
         Platform::Nds => (
             (SEATED_H * bitmaps::DS_CART_W + bitmaps::DS_CART_H / 2) / bitmaps::DS_CART_H,
             SEATED_H,
         ),
-        Platform::Gb | Platform::Gbc | Platform::Nes | Platform::GameGear => {
-            (SEATED_W, GB_SEATED_H)
-        }
+        _ if kind.wide() => (SEATED_W, SEATED_H),
+        _ => (SEATED_W, GB_SEATED_H),
     }
 }
 
-pub fn cart_box(platform: Platform) -> (u32, u32) {
-    let s = spec(match platform {
-        Platform::Gba | Platform::Gbav => Shape::Gba,
+pub fn cart_box(kind: impl Into<CartKind>) -> (u32, u32) {
+    let kind = kind.into();
+    match kind.platform {
         #[cfg(feature = "nds")]
-        Platform::Nds => Shape::Ds,
-        Platform::Gb | Platform::Gbc => Shape::Gb(GbShell::Notched),
-        p => Shape::Gb(GbShell::added(p).unwrap_or(GbShell::Notched)),
-    });
-    (s.w, s.h)
+        Platform::Nds => (bitmaps::DS_CART_W, bitmaps::DS_CART_H),
+        _ if kind.wide() => (CART_W, CART_H),
+        _ => (GB_CART_W, GB_CART_H),
+    }
 }
 
 pub fn cart_shadow() -> CartFace {
@@ -319,8 +328,8 @@ pub fn cart_interior(cart: &Cart) -> CartFace {
             let src = match shell {
                 GbShell::Notched => bitmaps::gb_interior(),
                 GbShell::Rounded => bitmaps::gbc_interior(),
-                GbShell::Nes | GbShell::GameGear => bitmaps::gb_interior(),
-                GbShell::Snes | GbShell::Genesis => bitmaps::gba_interior(),
+                added if added.wide() => bitmaps::gba_interior(),
+                _ => bitmaps::gb_interior(),
             };
             (src, s.w, s.h, Some(s.mask))
         }
@@ -527,10 +536,7 @@ pub fn neutral_shell(mould: Mould, clear: bool) -> Vec<u8> {
         Mould::Gba => Shape::Gba,
         Mould::Notched => Shape::Gb(GbShell::Notched),
         Mould::Rounded => Shape::Gb(GbShell::Rounded),
-        Mould::Nes => Shape::Gb(GbShell::Nes),
-        Mould::Snes => Shape::Gb(GbShell::Snes),
-        Mould::Genesis => Shape::Gb(GbShell::Genesis),
-        Mould::GameGear => Shape::Gb(GbShell::GameGear),
+        Mould::Added(shell) => Shape::Gb(shell),
         #[cfg(feature = "nds")]
         Mould::Ds => Shape::Ds,
     };
@@ -596,7 +602,7 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         Mould::Gba => "GAME BOY ADVANCE",
         Mould::Notched => "GAME BOY",
         Mould::Rounded => "GAME BOY COLOR",
-        Mould::Nes | Mould::Snes | Mould::Genesis | Mould::GameGear => return,
+        Mould::Added(_) => return,
         #[cfg(feature = "nds")]
         Mould::Ds => return,
     };
@@ -762,7 +768,8 @@ fn generated_label(s: &Spec, title: &str, bg: [u8; 3]) -> Vec<u8> {
 
     if let Some(font) = text::label_font() {
         let (max_px, max_h) = match s.mould {
-            Mould::Gba | Mould::Snes | Mould::Genesis => {
+            Mould::Gba => (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY),
+            Mould::Added(shell) if shell.wide() => {
                 (lh as f32 / (MAX_LINES as f32 * 1.36), f32::INFINITY)
             }
             _ => {

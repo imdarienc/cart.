@@ -1,6 +1,6 @@
 # Linking Up
 
-Two devices running slot can link up like two Game Boys with a cable between them. Battle, race in Mario Kart, or trade Pokémon in the GBA games on gpSP.
+Two devices running cart can link up like two Game Boys with a cable between them. Battle, race in Mario Kart, or trade Pokémon in the GBA games on gpSP.
 
 One device runs its own Wi-Fi network and the other joins it.
 
@@ -36,7 +36,7 @@ Trading Pokémon? Put the game on gpSP first with <kbd>START</kbd> on the shelf,
 
 Pokémon FireRed, LeafGreen and Emerald can switch between cable and wireless with <kbd>SELECT</kbd> on the link screen.
 
-If slot says "Please switch to gpSP", the game needs the wireless adapter. Change the emulator with <kbd>START</kbd> on the shelf. See [Playing Games](playing.md).
+If cart says "Please switch to gpSP", the game needs the wireless adapter. Change the emulator with <kbd>START</kbd> on the shelf. See [Playing Games](playing.md).
 
 ## While you're linked
 
