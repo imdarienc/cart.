@@ -82,6 +82,15 @@ jobs:
           done
           test -f "$out/System/licenses/genesis_plus_gx-game-gear-state-tiles.patch"
 
+      - name: Play a free game in each added core, and compare what they need with Slot's own
+        run: |
+          set -eu
+          system="slot-${GITHUB_REF_NAME}/System"
+          sh tools/core_smoke/run.sh "$system"
+          for f in slot mgba_libretro.so gambatte_libretro.so fceumm_libretro.so snes9x_libretro.so genesis_plus_gx_libretro.so; do
+            echo "$f: $(readelf -V "$system/$f" | grep -oE '(GLIBC|GLIBCXX|CXXABI)_[0-9.]+' | sort -Vu | awk -F_ '{m[$1]=$2} END {for (k in m) printf "%s %s  ", k, m[k]}')"
+          done
+
       - name: Package
         id: package
         run: |
