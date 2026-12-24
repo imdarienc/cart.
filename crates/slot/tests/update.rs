@@ -2,8 +2,8 @@ use std::io::{Cursor, Read, Write};
 
 use slot::update::{
     check_with, clean_baseos, clock_is_wrong, install_baseos_with, install_with, newer,
-    parse_baseos, parse_release, read_counted, stage, verify, wifi_conf, will_apply, Device, Kind,
-    Release, Running, Stoppable, Ticket, UpdateEvent, UpdateFail,
+    parse_baseos, parse_release, read_counted, stage, verify, wifi_conf, will_apply,
+    without_upstream, Device, Kind, Release, Running, Stoppable, Ticket, UpdateEvent, UpdateFail,
 };
 
 const DIGEST: &str = "e78b2771abbc41a07774fe870e08d3d870c1a06c6db42a1d799626190156aba5";
@@ -115,6 +115,18 @@ fn a_check_offers_only_what_is_newer() {
     );
     assert_eq!(
         check_both(both_json(), "1.11.0", "1.4.0"),
+        UpdateEvent::UpToDate
+    );
+}
+
+#[test]
+fn cart_never_offers_upstream_slot() {
+    assert_eq!(
+        kinds(without_upstream(check_both(both_json(), "1.10.0", "1.3.0"))),
+        [Kind::BaseOs]
+    );
+    assert_eq!(
+        without_upstream(check_both(both_json(), "1.10.0", "1.5.2")),
         UpdateEvent::UpToDate
     );
 }

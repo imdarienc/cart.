@@ -1,15 +1,7 @@
 name: pages
 
+# Cart: upstream's site deploy (slot-cfw.fyi). Kept for reference, runs only by hand.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'site/**'
-      - 'CHANGELOG.md'
-      - '.github/workflows/pages.yml'
-      - '.github/scripts/**'
-  schedule:
-    - cron: '0 6,18 * * *'
   workflow_dispatch:
     inputs:
       stable_tag:

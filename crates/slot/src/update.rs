@@ -381,6 +381,19 @@ pub fn check_with(
     }
 }
 
+/// Cart is a fork: the published `versions.json` offers upstream slot, and installing that would
+/// replace Cart with it. Only BaseOS updates are passed on.
+pub fn without_upstream(event: UpdateEvent) -> UpdateEvent {
+    let UpdateEvent::Available(mut offers) = event else {
+        return event;
+    };
+    offers.retain(|r| r.kind != Kind::Slot);
+    match offers.is_empty() {
+        true => UpdateEvent::UpToDate,
+        false => UpdateEvent::Available(offers),
+    }
+}
+
 pub fn install_with(
     root: &Path,
     fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, UpdateFail>,
@@ -662,14 +675,14 @@ fn run(root: &Path, job: &UpdateJob, ticket: &Ticket, tx: &Sender<UpdateEvent>) 
         UpdateJob::Check => {
             let target = crate::baseos::var("BASEOS_TARGET");
             let version = crate::baseos::var("BASEOS_VERSION");
-            check_with(
+            without_upstream(check_with(
                 now_unix(),
                 &mut |url| fetch(url, API_TIMEOUT, &mut |_| {}),
                 Running {
                     slot: crate::build_info::Build::current().version,
                     baseos: target.as_deref().zip(version.as_deref()),
                 },
-            )
+            ))
         }
         UpdateJob::Install(release) => {
             let mut report = |got| {
