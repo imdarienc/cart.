@@ -1,4 +1,4 @@
-use slot::unsupported::{draw_unsupported, supported_panel};
+use slot::unsupported::supported_panel;
 
 #[test]
 fn three_by_two_panels_are_supported() {
@@ -27,7 +27,7 @@ fn the_message_is_drawn_on_a_4_by_3_panel() {
         return;
     };
     let panel = (640, 480);
-    draw_unsupported(&mut c, panel);
+    slot::unsupported::draw_unsupported(&mut c, panel);
     let px = c.read_window(panel);
     let lit = |y0: usize, y1: usize| {
         (y0..y1).any(|y| (0..panel.0 as usize).any(|x| px[(y * panel.0 as usize + x) * 4] > 128))

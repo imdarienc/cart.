@@ -154,17 +154,22 @@ fn image(
     got(fetch, &format!("{ART_BASE}{path}"))
 }
 
+struct Made {
+    picture: Vec<u8>,
+    label: Vec<u8>,
+}
+
 /// The picture of a kind and the label made from it, or `None` if there is no such picture.
 fn made(
     fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, UpdateFail>,
     entry: &Entry,
     kind: Kind,
     cart: &Cart,
-) -> Result<Option<(Vec<u8>, Vec<u8>)>, UpdateFail> {
+) -> Result<Option<Made>, UpdateFail> {
     let Some(path) = path_of(entry, kind) else {
         return Ok(None);
     };
-    let Some(bytes) = image(fetch, path)? else {
+    let Some(picture) = image(fetch, path)? else {
         return Ok(None);
     };
     let label = match kind {
@@ -177,11 +182,11 @@ fn made(
                 (Some(path), true) => image(fetch, path)?,
                 _ => None,
             };
-            make::box_label(&bytes, logo.as_deref(), cart.platform)
+            make::box_label(&picture, logo.as_deref(), cart.platform)
         }
-        _ => make_one(kind, &bytes, entry.look.as_ref(), cart),
+        _ => make_one(kind, &picture, entry.look.as_ref(), cart),
     };
-    Ok(label.map(|label| (bytes, label)))
+    Ok(label.map(|label| Made { picture, label }))
 }
 
 fn label_for(
@@ -198,8 +203,8 @@ fn label_for(
         return Ok(None);
     };
     for k in [kind, other(kind)] {
-        if let Some((_, png)) = made(fetch, &entry, k, cart)? {
-            return Ok(Some(png));
+        if let Some(made) = made(fetch, &entry, k, cart)? {
+            return Ok(Some(made.label));
         }
     }
     Ok(None)
@@ -454,7 +459,7 @@ pub fn studio_art_with(
             continue;
         };
         let (bytes, png) = match made(fetch, entry, kind, cart) {
-            Ok(Some(made)) => made,
+            Ok(Some(made)) => (made.picture, made.label),
             Ok(None) => continue,
             Err(e) => {
                 art.failed = Some(e);

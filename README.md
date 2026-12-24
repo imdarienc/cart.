@@ -1,100 +1,61 @@
-<div align="center">
+# Cart
 
-<img align="top" src=".github/resources/hero.webp" width="100%" alt="slot. A bespoke, Game Boy-centric frontend for the Anbernic RG SP."><br><a href="https://github.com/slot-cfw/slot/releases/latest"><img align="top" src="https://badges.slot-cfw.fyi/release.svg" width="20.7142%" alt="Download"></a><a href="https://slot-cfw.fyi"><img align="top" src=".github/resources/badges/guide.svg" width="19.5238%" alt="Guide"></a><a href="https://discord.gg/NYRWsSuPUu"><img align="top" src=".github/resources/badges/discord.svg" width="19.5238%" alt="Discord"></a><a href="https://github.com/slot-cfw/slot/stargazers"><img align="top" src="https://badges.slot-cfw.fyi/stars.svg" width="19.5238%" alt="Stars"></a><a href="https://github.com/slot-cfw/slot/releases"><img align="top" src="https://badges.slot-cfw.fyi/downloads.svg" width="20.7142%" alt="Downloads"></a>
+A simple, cartridge-first frontend for the Anbernic RG SP. Cart is a fork of
+[Slot](https://github.com/slot-cfw/slot): everything Slot does is here and looks the same, with four more
+systems on the shelf.
 
-</div>
-
----
-
-# What is slot?
-
-A bespoke, Game Boy-centric frontend for the Anbernic RG SP.
-
-Has support for GBA, GBC, and GB titles only.
-
----
-
-# What does it look like?
+Cart is not an official Slot release and is not affiliated with the Slot project. Please don't take problems
+with Cart to Slot's Discord or issue tracker.
 
 <p align="center">
-<img src=".github/resources/screenshots/carousel.gif" width="48%" alt="Scrolling the cart carousel across the Game Boy Advance, Game Boy and Game Boy Color shelves">
-<img src=".github/resources/screenshots/core-picker.gif" width="48%" alt="Flipping a cart to its circuit board to choose mGBA or gpSP">
+<img src=".github/resources/screenshots/carousel.gif" width="60%" alt="Scrolling the cart carousel">
 </p>
 
-<p align="center">
-<img src=".github/resources/screenshots/link.gif" width="96.5%" alt="Two SPs racing in Mario Kart over the emulated link">
-</p>
+## Systems
 
----
+| System | Folder in `Games/` | Files | Emulator |
+| --- | --- | --- | --- |
+| Game Boy Advance | `GBA` | `.gba` | mGBA or gpSP |
+| Game Boy, Game Boy Color | `GB`, `GBC` | `.gb` `.gbc` | Gambatte or mGBA |
+| Nintendo Entertainment System | `NES` | `.nes` `.unf` `.unif` | FCEUmm |
+| Super Nintendo | `SNES` | `.sfc` `.smc` | Snes9x |
+| Sega Genesis | `GENESIS` | `.md` `.gen` `.smd` `.bin` | Genesis Plus GX |
+| Sega Game Gear | `GG` | `.gg` | Genesis Plus GX |
 
-# Supported Devices
+The four systems Cart adds have one emulator each, so there is nothing to choose. They get their own
+cartridges, label art, save states, screenshots, rewind and fast-forward, like Slot's own systems.
 
-| Device                |
-|-----------------------|
-| Anbernic RG SP        |
-| Anbernic RG 34XX      |
-| Anbernic RG 34XXSP    |
+Games must be unzipped. European (PAL) games for the added systems run faster than they should, because the
+screen always runs at 60 frames a second. Use the American versions.
 
-## But I have a non-3:2 device!
+## Installing
 
-Use version `v1.16.0` or find a fork.
+Follow [Slot's installing guide](https://slot-cfw.fyi/installing/), with Cart's zip in place of Slot's. Cart
+works on the devices Slot does: the RG SP, RG 34XX and RG 34XXSP.
 
-I'm returning back to slot's roots and will only be supporting 3:2 devices going forward.
+To build the zip, run the `release` workflow by hand from the Actions tab and download what it makes, or run
+`task dist:device` on a computer with Docker.
 
----
+## Cart art
 
-# Can I fork slot?
+**Fetch Art** finds labels for every system. Game Boy art comes from Slot's art server. Art for the added
+systems comes from the [libretro thumbnails](https://github.com/libretro-thumbnails), matched by the game's
+checksum and then by its file name, so a file named after its game (`Super Mario World.sfc`) is enough.
 
-Totally! slot is built on the shoulders of giants.
+## Licences
 
-mGBA, gpSP, and Gambatte are long-standing projects that enabled me to make this stupid little frontend.
+Cart's own code is GPL-3.0, like Slot's. The emulators keep their own licences, which are in `licenses/`.
+**Snes9x and Genesis Plus GX may not be sold or used commercially**, so neither may a device or card that has
+Cart on it. The sources of every added core ship on the card, in `System/licenses`.
 
-In that same spirit, go transform slot into the software you want it to be!
+## Credits
 
-## Can I call my fork slot?
+Cart is Slot with a few more cartridges. The frontend is by the
+[Slot](https://github.com/slot-cfw/slot) project and its carts and scenery are by
+[Markus](https://github.com/MarkusMaribu). The emulators are [mGBA](https://mgba.io),
+[gpSP](https://github.com/libretro/gpsp), [Gambatte](https://github.com/libretro/gambatte-libretro),
+[FCEUmm](https://github.com/libretro/libretro-fceumm), [Snes9x](https://github.com/libretro/snes9x) and
+[Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX). The console pictures on the web page are from
+[RetroArch's assets](https://github.com/libretro/retroarch-assets) (CC BY 4.0).
 
-I'm comfortable sharing the slot name with projects where the following is true:
-
-- The project only supports the Game Boy family of systems.
-- The project has feature parity with a tagged slot release. Exceptions are granted for changes that are dictated by hardware constraints (e.g. memory, no lid, available buttons, screen aspect ratio / resolution etc.).
-- The project doesn't suggest it's an official release or affiliated with the original project.
-
-Basically, if it's the same exact slot experience just ported to another device, I'm comfortable sharing the name.
-
-If you want to add additional systems or add / remove features, I ask that you use a different name.
-
-Believe in your fork's identity as much as you believe in the features added.
-
-## Do you endorse any forks?
-
-I do! FrankieT19 made an [awesome port of slot](https://github.com/FrankieT19/slot-advance) that runs on EZ-Flash Omega carts for the OG GBA.
-
-I'm happy to share the name in this instance since it only supports the Game Boy family of systems and the changes made are due to hardware constraints. I'm still baffled to see slot running on original hardware!
-
----
-
-# AI Disclosure
-
-The Rust frontend, and the SVGs on [slot-cfw.fyi](https://slot-cfw.fyi), were put together by Claude.
-I reviewed everything that was produced. All documentation is 100% free-range, meatbag prose.
-
-My goal with this project was to recreate the feeling of playing my GBA SP in the back seat as a kid,
-but with a few modern creature comforts.
-
-Nothing about this project is exciting or groundbreaking from a technological perspective, and as a
-result, I delegated the glue code. mGBA, gpSP, and Gambatte have been around forever and are the true stars of
-this show. The incredible skeuomorphic art is the work of [Markus](https://github.com/MarkusMaribu), an
-artist who saw the bare-bones version and offered to dress it up.
-
-I understand if my use of AI is a dealbreaker for you. Just know it's the least interesting part of
-what's here.
-
-Figured I should share the end result of all the wasted water. ✌🏻
-
----
-
-# Spread Joy!
-
-I've spent a lot of time building slot.
-
-If you enjoy using it and feel inclined to pay it forward, go do something nice for someone! ❤️
+The code Cart adds, and the art for its cartridges, were made with Claude.

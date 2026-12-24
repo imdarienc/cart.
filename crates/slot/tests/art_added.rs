@@ -143,7 +143,7 @@ fn a_genesis_label_shows_the_logo_or_else_the_whole_box() {
 #[test]
 fn a_dump_with_a_copier_header_has_the_games_own_checksum() {
     let d = tempfile::tempdir().unwrap();
-    let game: Vec<u8> = (0..64 * 1024u32).map(|i| (i * 7 >> 3) as u8).collect();
+    let game: Vec<u8> = (0..64 * 1024u32).map(|i| ((i * 7) >> 3) as u8).collect();
     let want = crc32fast::hash(&game);
     let write = |name: &str, bytes: &[u8]| {
         let p = d.path().join(name);
