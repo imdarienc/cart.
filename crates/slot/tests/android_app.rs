@@ -283,7 +283,7 @@ fn the_receipt_is_built_at_the_panels_own_pixels() {
     assert_eq!(a.paper_scale(), 4.0 / 3.0);
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn render_konkr(android: bool, about: bool) -> Option<Vec<u8>> {
     use slot_gfx::{Compositor, HeadlessSurface};
     let panel = (960, 640);
@@ -338,7 +338,7 @@ fn render_konkr(android: bool, about: bool) -> Option<Vec<u8>> {
     Some(frame)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn the_konkr_about_screen_wears_its_own_plate() {
     let Some(konkr) = render_konkr(true, true) else {
@@ -571,7 +571,7 @@ fn a_game_in_play_holds_the_rescan() {
     assert!(matches!(a.phase(), Phase::Playing { .. }));
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn save_png(name: &str, panel: (u32, u32), frame: &[u8]) {
     let Ok(dir) = std::env::var("SCRATCH_PNG_DIR") else {
         return;
@@ -583,7 +583,7 @@ fn save_png(name: &str, panel: (u32, u32), frame: &[u8]) {
     e.write_header().unwrap().write_image_data(frame).unwrap();
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn render_apps(count: usize, down: usize) -> Option<Vec<u8>> {
     use slot_gfx::{Compositor, HeadlessSurface};
     let panel = (960, 640);
@@ -641,7 +641,7 @@ fn render_apps(count: usize, down: usize) -> Option<Vec<u8>> {
     Some(frame)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn the_apps_page_draws_its_rows() {
     let Some(short) = render_apps(4, 1) else {
@@ -654,7 +654,7 @@ fn the_apps_page_draws_its_rows() {
     assert!(short != long, "the long list drew the short one");
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn the_file_access_screen_asks_with_a() {
     use slot_gfx::{Compositor, HeadlessSurface};
