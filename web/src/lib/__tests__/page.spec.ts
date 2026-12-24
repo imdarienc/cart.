@@ -11,8 +11,8 @@ const storage = { setItem: () => {}, removeItem: () => {}, getItem: () => null }
 const src = (...parts: string[]) => readFileSync(resolve(__dirname, '../..', ...parts), 'utf8')
 
 describe('platforms', () => {
-  it('lists GB GBC GBA GBAV', () => {
-    expect([...PLATFORM_TAGS]).toEqual(['GB', 'GBC', 'GBA', 'GBAV'])
+  it('lists the systems Slot has, then the ones Cart adds', () => {
+    expect([...PLATFORM_TAGS]).toEqual(['GB', 'GBC', 'GBA', 'GBAV', 'NES', 'SNES', 'GENESIS', 'GG'])
   })
 
   it('names each tag', () => {
@@ -20,6 +20,7 @@ describe('platforms', () => {
     expect(platformName('GBAV')).toBe('Game Boy Advance Video')
     expect(platformName('GB')).toBe('Game Boy')
     expect(platformName('GBC')).toBe('Game Boy Color')
+    for (const tag of PLATFORM_TAGS) expect(platformName(tag)).not.toBe(tag)
   })
 })
 

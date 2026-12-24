@@ -7,6 +7,9 @@ vars:
   MGBA_COMMIT: e31759b24e7a4e3899285ff720d7b573ac328ae7
   GPSP_COMMIT: 7b2dd37394e2822110cacef321e9bb291a305b77
   GAMBATTE_COMMIT: 77f2567d718b8973d02caa2daa8dce4953faf811
+  FCEUMM_COMMIT: fb919fb6fa881aaa6279b765d480220579e5c606
+  SNES9X_COMMIT: af870e0e46e02c64818d02db221040cc06d4aafc
+  GENESIS_PLUS_GX_COMMIT: 51348f65738b0c75f4b8b4488fbc67645e3769af
   ANDROID_NDK:
     sh: echo "${ANDROID_NDK:-$HOME/Library/Android/sdk/ndk/30.0.15729638}"
   ANDROID_LIBS: vendor/android/arm64-v8a
@@ -169,6 +172,7 @@ tasks:
       - task: core:mgba:host
       - task: core:gpsp:host
       - task: core:gambatte:host
+      - task: core:added:host
 
   core:mgba:host:
     desc: Build mgba_libretro for this host from the pinned libretro/mgba commit and cores/mgba's patches
@@ -220,10 +224,106 @@ tasks:
         file {{.GAMBATTE_HOST}} | grep -q Mach-O
         echo "fetched {{.GAMBATTE_HOST}}"
 
+  core:added:host:
+    desc: >-
+      Build the cores Cart adds for this host: FCEUmm, Snes9x and Genesis Plus GX, from the pinned sources
+      the device cores use
+    cmds:
+      - task: core:added:one
+        vars: { CORE: fceumm, COMMIT: '{{.FCEUMM_COMMIT}}', EXT: '{{if eq OS "darwin"}}dylib{{else}}so{{end}}' }
+      - task: core:added:one
+        vars: { CORE: snes9x, COMMIT: '{{.SNES9X_COMMIT}}', EXT: '{{if eq OS "darwin"}}dylib{{else}}so{{end}}' }
+      - task: core:added:one
+        vars: { CORE: genesis_plus_gx, COMMIT: '{{.GENESIS_PLUS_GX_COMMIT}}', EXT: '{{if eq OS "darwin"}}dylib{{else}}so{{end}}' }
+
+  core:added:one:
+    internal: true
+    requires:
+      vars: [ CORE, COMMIT, EXT ]
+    vars:
+      OUT: 'vendor/{{.CORE}}_libretro.{{.EXT}}'
+    status:
+      - test -f {{.OUT}}
+      - test "$(cat {{.OUT}}.meta 2>/dev/null)" = "$(sh cores/added.sh stamp {{.CORE}} {{.COMMIT}})"
+    cmds:
+      - task: core:added:source
+        vars: { CORE: '{{.CORE}}', COMMIT: '{{.COMMIT}}' }
+      - sh cores/added.sh build {{.CORE}} {{.COMMIT}} vendor/{{.CORE}}-src.tar.gz target/{{.CORE}} {{.OUT}}
+      - 'echo "built {{.OUT}}"'
+
+  core:added:source:
+    internal: true
+    status:
+      - test -f vendor/{{.CORE}}-src.tar.gz
+      - test "$(cat vendor/{{.CORE}}-src.sha 2>/dev/null)" = "{{.COMMIT}}"
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p vendor
+        rm -f vendor/{{.CORE}}-src.tar.gz vendor/{{.CORE}}-src.sha
+        curl -fsSL -o vendor/{{.CORE}}-src.tar.gz "$(sh cores/added.sh source {{.CORE}} {{.COMMIT}})"
+        tar -tzf vendor/{{.CORE}}-src.tar.gz | grep "^$(sh cores/added.sh top {{.CORE}} {{.COMMIT}})$" > /dev/null
+        echo "{{.COMMIT}}" > vendor/{{.CORE}}-src.sha
+
+  core:added:
+    desc: >-
+      Build the aarch64 linux cores Cart adds, FCEUmm, Snes9x and Genesis Plus GX, from their pinned source
+      archives, which ship beside them as their licences ask
+    cmds:
+      - task: core:added:device
+        vars: { CORE: fceumm, COMMIT: '{{.FCEUMM_COMMIT}}' }
+      - task: core:added:device
+        vars: { CORE: snes9x, COMMIT: '{{.SNES9X_COMMIT}}' }
+      - task: core:added:device
+        vars: { CORE: genesis_plus_gx, COMMIT: '{{.GENESIS_PLUS_GX_COMMIT}}' }
+
+  core:added:device:
+    internal: true
+    requires:
+      vars: [ CORE, COMMIT ]
+    vars:
+      OUT: 'vendor/{{.CORE}}_libretro.so'
+    status:
+      - file {{.OUT}} | grep -q aarch64
+      - test "$(cat vendor/{{.CORE}}-src.sha 2>/dev/null)" = "{{.COMMIT}}"
+      - test "$(cat {{.OUT}}.meta 2>/dev/null)" = "$(sh cores/added.sh stamp {{.CORE}} {{.COMMIT}})"
+    cmds:
+      - task: core:added:source
+        vars: { CORE: '{{.CORE}}', COMMIT: '{{.COMMIT}}' }
+      - task: device:sh
+        vars:
+          CMD: >-
+            sh cores/added.sh build {{.CORE}} {{.COMMIT}} vendor/{{.CORE}}-src.tar.gz
+            target-device/{{.CORE}} {{.OUT}}
+      - file {{.OUT}} | grep -q aarch64
+      - 'echo "built {{.OUT}} from vendor/{{.CORE}}-src.tar.gz @ {{.COMMIT}}"'
+
+  core:added:collect:
+    desc: Copy the added cores into OUT/System, with the sources, patches and stamps their licences ask for
+    internal: true
+    requires:
+      vars: [ OUT ]
+    cmds:
+      - |
+        set -euo pipefail
+        for core in fceumm snes9x genesis_plus_gx; do
+          file "vendor/${core}_libretro.so" | grep -q aarch64
+          sha="$(cat "vendor/${core}-src.sha")"
+          mkdir -p "{{.OUT}}/System/licenses"
+          cp "vendor/${core}_libretro.so" "{{.OUT}}/System/"
+          cp "vendor/${core}-src.tar.gz" "{{.OUT}}/System/licenses/${core}-${sha}.tar.gz"
+          cp "vendor/${core}_libretro.so.meta" "{{.OUT}}/System/licenses/${core}-${sha}.meta"
+          for p in cores/"$core"/*.patch; do
+            [ -f "$p" ] || continue
+            cp "$p" "{{.OUT}}/System/licenses/${core}-$(basename "$p")"
+          done
+        done
+
   core:update:
     desc: Rebuild mGBA and re-fetch gpSP and Gambatte for this host even if they are already vendored
     cmds:
       - rm -f {{.CORE}} {{.CORE}}.meta {{.GPSP_HOST}} {{.GAMBATTE_HOST}}
+      - rm -f vendor/fceumm_libretro.* vendor/snes9x_libretro.* vendor/genesis_plus_gx_libretro.*
       - task: core
 
   icons:
@@ -250,7 +350,7 @@ tasks:
       ROOT: '{{.ROOT | default "./sdcard"}}'
     cmds:
       - ./target/debug/slot --init-root {{.ROOT}}
-      - 'echo "content root ready at {{.ROOT}}: roms in Games/GBA, Games/GB or Games/GBC, labels in the matching Labels/GBA, Labels/GB or Labels/GBC, battery saves in the matching Saves/GBA, Saves/GB or Saves/GBC, save states under the matching States/GBA, States/GB or States/GBC, gba_bios.bin in BIOS, pngs in Wallpapers"'
+      - 'echo "content root ready at {{.ROOT}}: roms go in Games, in the folder of their system (GBA, GB, GBC, NES, SNES, GENESIS or GG), labels, battery saves and save states in the matching folder of Labels, Saves and States, gba_bios.bin in BIOS, pngs in Wallpapers"'
 
   run:
     desc: >-
@@ -353,6 +453,7 @@ tasks:
       - ./target/release/slot --init-root {{.OUT}}
       - cp target/release/slot {{.OUT}}/System/slot
       - cp {{.CORE}} {{.GPSP_HOST}} {{.GAMBATTE_HOST}} {{.OUT}}/System/
+      - cp vendor/fceumm_libretro.dylib vendor/snes9x_libretro.dylib vendor/genesis_plus_gx_libretro.dylib {{.OUT}}/System/
       - cp -R web/dist {{.OUT}}/System/web
       - 'echo "dist ready at {{.OUT}}, copy its contents to SD2"'
 
@@ -680,7 +781,7 @@ tasks:
 
   dist:device:
     desc: Build the SD2 tree for an H700 device, OUT defaults to ./dist-device
-    deps: [ core:device, core:gpsp, core:gambatte, fsck:exfat, build:device, web ]
+    deps: [ core:device, core:gpsp, core:gambatte, core:added, fsck:exfat, build:device, web ]
     vars:
       OUT: '{{.OUT | default "dist-device"}}'
     cmds:
@@ -700,6 +801,8 @@ tasks:
       - cp vendor/gambatte_libretro.so {{.OUT}}/System/
       - cp vendor/fsck.exfat {{.OUT}}/System/
       - cp -r licenses {{.OUT}}/System/licenses
+      - task: core:added:collect
+        vars: { OUT: '{{.OUT}}' }
       - cp vendor/exfatprogs-{{.EXFATPROGS_VERSION}}.tar.gz {{.OUT}}/System/licenses/
       - |
         set -euo pipefail
@@ -728,7 +831,7 @@ tasks:
 
   dist:device:ds:
     desc: Build the SD2 tree for the RG DS+, OUT defaults to ./dist-device-ds
-    deps: [ core:device, core:gpsp, core:gambatte, core:dsperate, fsck:exfat, build:device:ds, web ]
+    deps: [ core:device, core:gpsp, core:gambatte, core:added, core:dsperate, fsck:exfat, build:device:ds, web ]
     vars:
       OUT: '{{.OUT | default "dist-device-ds"}}'
     cmds:
@@ -750,6 +853,8 @@ tasks:
       - cp vendor/slot_ds.so {{.OUT}}/System/
       - cp vendor/fsck.exfat {{.OUT}}/System/
       - cp -r licenses {{.OUT}}/System/licenses
+      - task: core:added:collect
+        vars: { OUT: '{{.OUT}}' }
       - cp vendor/exfatprogs-{{.EXFATPROGS_VERSION}}.tar.gz {{.OUT}}/System/licenses/
       - |
         set -euo pipefail
@@ -784,14 +889,14 @@ tasks:
 
   deploy:device:
     desc: Build and push onto a device over adb, then restart it. SD defaults to /mnt/sdcard
-    deps: [ core:device, core:gpsp, core:gambatte, fsck:exfat, build:device ]
+    deps: [ core:device, core:gpsp, core:gambatte, core:added, fsck:exfat, build:device ]
     cmds:
       - task: deploy:push
         vars: { SD: '{{.SD}}' }
 
   deploy:all:
     desc: Build and push onto every attached adb device, then restart each. SD defaults to /mnt/sdcard
-    deps: [ core:device, core:gpsp, core:gambatte, fsck:exfat, build:device ]
+    deps: [ core:device, core:gpsp, core:gambatte, core:added, fsck:exfat, build:device ]
     vars:
       SERIALS:
         sh: adb devices | awk 'NR > 1 && $2 == "device" {print $1}'
@@ -844,6 +949,10 @@ tasks:
         for p in cores/mgba/*.patch; do
           {{.ADB}} push "$p" "{{.SD}}/System/licenses/mgba-$(basename "$p")"
         done
+      - rm -rf target-device/added
+      - task: core:added:collect
+        vars: { OUT: target-device/added }
+      - "{{.ADB}} push target-device/added/System/. '{{.SD}}/System/'"
       - "{{.ADB}} shell 'chmod +x {{.SD}}/System/slot && sync'"
       - "{{.ADB}} shell 'rmmod 8821cs 2>/dev/null; sync; reboot'"
       - "{{.ADB}} wait-for-device"

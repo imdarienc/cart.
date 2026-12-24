@@ -167,6 +167,9 @@ fn release_zip(extra: &[(&str, &[u8])]) -> Vec<u8> {
         ("slot-v1.12.0/System/mgba_libretro.so", b"mgba"),
         ("slot-v1.12.0/System/gpsp_libretro.so", b"gpsp"),
         ("slot-v1.12.0/System/gambatte_libretro.so", b"gambatte"),
+        ("slot-v1.12.0/System/fceumm_libretro.so", b"fceumm"),
+        ("slot-v1.12.0/System/snes9x_libretro.so", b"snes9x"),
+        ("slot-v1.12.0/System/genesis_plus_gx_libretro.so", b"gpgx"),
     ];
     entries.extend_from_slice(extra);
     zip_of(&entries)
@@ -259,11 +262,14 @@ fn stage_unpacks_only_system_and_writes_the_manifest_last() {
         listed,
         [
             "bezels/640x480.png",
+            "fceumm_libretro.so",
             "gambatte_libretro.so",
+            "genesis_plus_gx_libretro.so",
             "gpsp_libretro.so",
             "launch_frontend.sh",
             "mgba_libretro.so",
-            "slot"
+            "slot",
+            "snes9x_libretro.so"
         ]
     );
 }

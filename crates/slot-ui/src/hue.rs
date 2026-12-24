@@ -63,8 +63,13 @@ pub fn logo_luma(png: &[u8]) -> f32 {
     let Some((px, w, h)) = art::decode_png_bytes(png) else {
         return 255.0;
     };
+    luma(&px[..(w * h * 4) as usize])
+}
+
+/// How bright the solid part of a picture is.
+pub(crate) fn luma(px: &[u8]) -> f32 {
     let (mut sum, mut n) = (0.0, 0usize);
-    for i in 0..(w * h) as usize {
+    for i in 0..px.len() / 4 {
         if px[i * 4 + 3] < 200 {
             continue;
         }

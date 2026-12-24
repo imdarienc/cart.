@@ -11,6 +11,11 @@ describe('cart shape', () => {
     expect(cartAspect('GB')).toBeCloseTo(312 / 337, 6)
     expect(cartAspect('GBC')).toBeCloseTo(312 / 337, 6)
   })
+
+  it('is the shape of its own cart for the systems Cart adds', () => {
+    for (const tag of ['NES', 'GG']) expect(cartAspect(tag)).toBeCloseTo(312 / 337, 6)
+    for (const tag of ['SNES', 'GENESIS']) expect(cartAspect(tag)).toBeCloseTo(360 / 212, 6)
+  })
 })
 
 describe('pageSizeFor', () => {

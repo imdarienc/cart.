@@ -1,8 +1,9 @@
 const GBA_CART = 360 / 212
 const GB_CART = 312 / 337
+const UPRIGHT = ['GB', 'GBC', 'NES', 'GG']
 
 export function cartAspect(tag: string): number {
-  return tag === 'GB' || tag === 'GBC' ? GB_CART : GBA_CART
+  return UPRIGHT.includes(tag) ? GB_CART : GBA_CART
 }
 
 export const MIN_PAGE_SIZE = 20

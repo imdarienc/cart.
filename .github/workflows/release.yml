@@ -74,6 +74,14 @@ jobs:
             test -f "$out/System/licenses/mgba-$(basename "$p")"
           done
 
+          for core in fceumm snes9x genesis_plus_gx; do
+            file "$out/System/${core}_libretro.so" | grep -q aarch64
+            sha="$(cat "vendor/${core}-src.sha")"
+            test -f "$out/System/licenses/${core}-${sha}.tar.gz"
+            test -f "$out/System/licenses/${core}-${sha}.meta"
+          done
+          test -f "$out/System/licenses/genesis_plus_gx-game-gear-state-tiles.patch"
+
       - name: Package
         id: package
         run: |

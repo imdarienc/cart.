@@ -4,7 +4,10 @@ use slot_store::Platform;
 #[test]
 fn every_platform_has_a_directory() {
     let names: Vec<&str> = Platform::ALL.iter().map(|p| p.dir_name()).collect();
-    assert_eq!(names, vec!["GBA", "GBAV", "GBC", "GB"]);
+    assert_eq!(
+        names,
+        vec!["GBA", "GBAV", "GBC", "GB", "SNES", "NES", "GENESIS", "GG"]
+    );
 }
 
 #[cfg(not(feature = "nds"))]
@@ -12,7 +15,16 @@ fn every_platform_has_a_directory() {
 fn every_platform_is_a_shelf_of_its_own() {
     assert_eq!(
         Platform::ALL,
-        [Platform::Gba, Platform::Gbav, Platform::Gbc, Platform::Gb]
+        [
+            Platform::Gba,
+            Platform::Gbav,
+            Platform::Gbc,
+            Platform::Gb,
+            Platform::Snes,
+            Platform::Nes,
+            Platform::Genesis,
+            Platform::GameGear,
+        ]
     );
     for (i, p) in Platform::ALL.iter().enumerate() {
         assert!(
@@ -70,4 +82,37 @@ fn nds_is_a_platform_with_its_own_folder() {
 #[test]
 fn an_sp_build_has_no_nds_platform() {
     assert!(Platform::ALL.iter().all(|p| p.dir_name() != "NDS"));
+}
+
+#[test]
+fn an_added_system_has_one_core_and_nothing_can_change_it() {
+    use slot_store::Core;
+    for (platform, core) in [
+        (Platform::Nes, Core::Fceumm),
+        (Platform::Snes, Core::Snes9x),
+        (Platform::Genesis, Core::GenesisPlusGx),
+        (Platform::GameGear, Core::GenesisPlusGx),
+    ] {
+        assert!(platform.added());
+        assert_eq!(Core::only(platform), Some(core));
+        let running: Vec<Core> = Core::ALL.into_iter().filter(|c| c.runs(platform)).collect();
+        assert_eq!(running, [core], "{platform:?}");
+    }
+    for platform in [Platform::Gba, Platform::Gbav, Platform::Gb, Platform::Gbc] {
+        assert!(!platform.added());
+        assert_eq!(Core::only(platform), None);
+        assert_eq!(
+            Core::ALL.into_iter().filter(|c| c.runs(platform)).count(),
+            2
+        );
+    }
+}
+
+#[test]
+fn no_two_added_systems_take_the_same_file() {
+    for ext in ["nes", "sfc", "smc", "md", "gen", "smd", "bin", "gg"] {
+        let file = std::path::PathBuf::from(format!("Game.{ext}"));
+        let takers = Platform::ALL.into_iter().filter(|p| p.accepts(&file));
+        assert_eq!(takers.count(), 1, "{ext}");
+    }
 }

@@ -66,6 +66,12 @@ pub fn real_label(scan: &[u8], platform: Platform) -> Option<Vec<u8>> {
     Label::full(&as_png(scan)?, platform).map(|l| l.png())
 }
 
+/// A label for one of the systems Cart adds, which have box art where Slot has label scans.
+pub fn box_label(boxed: &[u8], logo: Option<&[u8]>, platform: Platform) -> Option<Vec<u8>> {
+    let logo = logo.and_then(as_png);
+    Label::boxed(&as_png(boxed)?, logo.as_deref(), platform).map(|l| l.png())
+}
+
 pub fn logo_label(
     wheel: &[u8],
     look: Option<&Look>,

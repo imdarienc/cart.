@@ -51,6 +51,9 @@ fn rect(c: &Cart) -> (u32, u32, u32, u32) {
             slot_ui::GB_LABEL_W,
             slot_ui::GB_LABEL_H,
         ),
+        Some(GbShell::Nes | GbShell::Snes | GbShell::Genesis | GbShell::GameGear) => {
+            unreachable!("only the systems with hand-lettered goldens are drawn here")
+        }
         Some(GbShell::Rounded) => (
             slot_ui::GBC_LABEL_X,
             slot_ui::GBC_LABEL_Y,

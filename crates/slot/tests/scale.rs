@@ -23,6 +23,17 @@ fn root_for(platform: Platform) -> TempDir {
             std::fs::write(dir.join("Game.gba"), rom).unwrap();
             d
         }
+        Platform::Nes | Platform::Snes | Platform::Genesis | Platform::GameGear => {
+            let d = tmp_root_with_carts(&["Zzz"]);
+            let dir = d.path().join("Games").join(platform.dir_name());
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(
+                dir.join(format!("Game.{}", platform.extensions()[0])),
+                vec![0u8; 0x200],
+            )
+            .unwrap();
+            d
+        }
         #[cfg(feature = "nds")]
         Platform::Nds => {
             let d = tmp_root_with_carts(&["Zzz"]);

@@ -1,6 +1,8 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use serde_json::Value;
+use slot_store::Cart;
 use slot_ui::house_label::Band;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -17,6 +19,7 @@ pub struct Entry {
     pub look: Option<Look>,
 }
 
+#[derive(Default)]
 pub struct ArtIndex {
     entries: Vec<Entry>,
     by_crc: HashMap<u32, usize>,
@@ -43,6 +46,14 @@ impl ArtIndex {
             }
         }
         Some(index)
+    }
+
+    /// The art for a game on the shelf. The systems Cart adds are not on Slot's art server.
+    pub fn find(&self, cart: &Cart, crc: u32) -> Option<Cow<'_, Entry>> {
+        match cart.platform.added() {
+            true => super::added::find(cart.platform, crc, &cart.stem).map(Cow::Owned),
+            false => self.get(crc).map(Cow::Borrowed),
+        }
     }
 
     pub fn get(&self, crc: u32) -> Option<&Entry> {

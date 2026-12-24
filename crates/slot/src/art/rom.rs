@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::io::{Read, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -7,6 +7,17 @@ use slot_store::Cart;
 
 pub fn rom_crc(path: &Path) -> std::io::Result<u32> {
     let mut file = std::fs::File::open(path)?;
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("smd"))
+    {
+        let mut raw = Vec::new();
+        file.read_to_end(&mut raw)?;
+        return Ok(crc32fast::hash(&plain_smd(&raw)));
+    }
+    if copier_header(path, file.metadata()?.len()) {
+        file.seek(SeekFrom::Start(COPIER_HEADER))?;
+    }
     let mut hasher = crc32fast::Hasher::new();
     let mut buf = vec![0u8; 64 * 1024];
     loop {
@@ -16,6 +27,32 @@ pub fn rom_crc(path: &Path) -> std::io::Result<u32> {
         }
         hasher.update(&buf[..n]);
     }
+}
+
+const COPIER_HEADER: u64 = 512;
+
+/// A Super Nintendo dump can carry a 512 byte header from the copier that made it, which the
+/// checksum lists leave out.
+fn copier_header(path: &Path, len: u64) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("smc") || e.eq_ignore_ascii_case("sfc"))
+        && len % 1024 == COPIER_HEADER
+}
+
+/// The game in a Genesis `.smd` dump, which has a header and holds each 16 KB as its odd bytes and
+/// then its even ones.
+fn plain_smd(raw: &[u8]) -> Vec<u8> {
+    const HALF: usize = 8 * 1024;
+    let head = COPIER_HEADER as usize;
+    if raw.len() % 1024 != head {
+        return raw.to_vec();
+    }
+    let mut out = Vec::with_capacity(raw.len());
+    for block in raw[head..].chunks(2 * HALF) {
+        let (odd, even) = block.split_at(block.len() / 2);
+        out.extend(even.iter().zip(odd).flat_map(|(e, o)| [*e, *o]));
+    }
+    out
 }
 
 const CRC_CACHE: &str = "Cache/art/crc.txt";

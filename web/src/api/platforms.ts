@@ -1,15 +1,22 @@
 import type { LocationQueryRaw } from 'vue-router'
 
-export const PLATFORM_TAGS = ['GB', 'GBC', 'GBA', 'GBAV'] as const
+export const PLATFORM_TAGS = ['GB', 'GBC', 'GBA', 'GBAV', 'NES', 'SNES', 'GENESIS', 'GG'] as const
 
 export const PLATFORM_NAMES: Record<string, string> = {
   GBA: 'Game Boy Advance',
   GBAV: 'Game Boy Advance Video',
   GB: 'Game Boy',
   GBC: 'Game Boy Color',
+  NES: 'Nintendo Entertainment System',
+  SNES: 'Super Nintendo',
+  GENESIS: 'Sega Genesis',
+  GG: 'Sega Game Gear',
 }
 
-export const HOME_TAGS = ['GB', 'GBC', 'GBA'] as const
+export const HOME_TAGS = ['GB', 'GBC', 'GBA', 'NES', 'SNES', 'GENESIS', 'GG'] as const
+
+// The systems with a BIOS file a game can use.
+export const BIOS_TAGS: readonly string[] = ['GB', 'GBC', 'GBA']
 
 export const VIDEO_TAG = 'GBAV'
 export const VIDEO_HOME = 'GBA'

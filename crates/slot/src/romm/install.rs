@@ -34,6 +34,10 @@ pub fn target_dir(slug: &str) -> Option<Platform> {
         "gb" => Some(Platform::Gb),
         "gbc" => Some(Platform::Gbc),
         "gba" => Some(Platform::Gba),
+        "nes" | "famicom" => Some(Platform::Nes),
+        "snes" | "sfam" => Some(Platform::Snes),
+        "genesis" | "megadrive" | "genesis-slash-megadrive" => Some(Platform::Genesis),
+        "gamegear" => Some(Platform::GameGear),
         _ => None,
     }
 }
@@ -125,7 +129,7 @@ pub fn install(
         Err(e) => return stopped(e),
     };
     let Some(platform) = target_dir(&rom.platform_slug) else {
-        return failed("slot only plays GB, GBC and GBA");
+        return failed("Cart does not play games for that system");
     };
     if req.file_ids.len() > 1 {
         return failed("Multi-file ROMs are not supported");

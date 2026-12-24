@@ -128,12 +128,12 @@ fn temps_empty(root: &Path) -> bool {
 }
 
 #[test]
-fn target_dir_maps_the_three_slugs() {
+fn target_dir_knows_the_systems_cart_plays() {
     assert_eq!(target_dir("gb"), Some(Platform::Gb));
     assert_eq!(target_dir("gbc"), Some(Platform::Gbc));
     assert_eq!(target_dir("GBA"), Some(Platform::Gba));
     assert_eq!(target_dir("gbav"), None);
-    assert_eq!(target_dir("snes"), None);
+    assert_eq!(target_dir("n64"), None);
 }
 
 #[test]
@@ -192,11 +192,29 @@ fn seven_z_fails() {
 #[test]
 fn other_platform_fails_with_reason() {
     let d = tempdir().unwrap();
-    let reason = failed_with(run(
-        d.path(),
-        &Fake::new("snes", "Mario.sfc", b"x".to_vec()),
-    ));
-    assert_eq!(reason, "slot only plays GB, GBC and GBA");
+    let reason = failed_with(run(d.path(), &Fake::new("n64", "Mario.z64", b"x".to_vec())));
+    assert_eq!(reason, "Cart does not play games for that system");
+}
+
+#[test]
+fn a_game_for_each_added_system_goes_in_its_own_folder() {
+    for (slug, file, dir) in [
+        ("nes", "Kirby.nes", "NES"),
+        ("famicom", "Kirby.nes", "NES"),
+        ("snes", "Mario.sfc", "SNES"),
+        ("sfam", "Mario.sfc", "SNES"),
+        ("genesis", "Sonic.md", "GENESIS"),
+        ("genesis-slash-megadrive", "Sonic.md", "GENESIS"),
+        ("gamegear", "Columns.gg", "GG"),
+    ] {
+        let d = tempdir().unwrap();
+        let done = run(d.path(), &Fake::new(slug, file, b"x".to_vec())).unwrap();
+        assert_eq!(done.outcome, Outcome::Done, "{slug}");
+        assert!(
+            d.path().join("Games").join(dir).join(file).is_file(),
+            "{slug}"
+        );
+    }
 }
 
 #[test]

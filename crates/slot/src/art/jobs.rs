@@ -143,12 +143,45 @@ fn image(
     fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, UpdateFail>,
     path: &str,
 ) -> Result<Option<Vec<u8>>, UpdateFail> {
+    if path.starts_with("https://") {
+        return got(fetch, path);
+    }
     if let Some(stem) = path.strip_suffix(".png") {
         if let Some(bytes) = got(fetch, &format!("{ART_BASE}{stem}.webp"))? {
             return Ok(Some(bytes));
         }
     }
     got(fetch, &format!("{ART_BASE}{path}"))
+}
+
+/// The picture of a kind and the label made from it, or `None` if there is no such picture.
+fn made(
+    fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, UpdateFail>,
+    entry: &Entry,
+    kind: Kind,
+    cart: &Cart,
+) -> Result<Option<(Vec<u8>, Vec<u8>)>, UpdateFail> {
+    let Some(path) = path_of(entry, kind) else {
+        return Ok(None);
+    };
+    let Some(bytes) = image(fetch, path)? else {
+        return Ok(None);
+    };
+    let label = match kind {
+        Kind::Real if cart.platform.added() => {
+            // Only a wide label over a tall box needs the logo as well.
+            let logo = match (
+                &entry.logo,
+                slot_ui::house_label::box_wants_logo(cart.platform),
+            ) {
+                (Some(path), true) => image(fetch, path)?,
+                _ => None,
+            };
+            make::box_label(&bytes, logo.as_deref(), cart.platform)
+        }
+        _ => make_one(kind, &bytes, entry.look.as_ref(), cart),
+    };
+    Ok(label.map(|label| (bytes, label)))
 }
 
 fn label_for(
@@ -161,17 +194,11 @@ fn label_for(
     let Ok(crc) = rom::cached_crc(root, &cart.rom) else {
         return Ok(None);
     };
-    let Some(entry) = index.get(crc) else {
+    let Some(entry) = index.find(cart, crc) else {
         return Ok(None);
     };
     for k in [kind, other(kind)] {
-        let Some(path) = path_of(entry, k) else {
-            continue;
-        };
-        let Some(bytes) = image(fetch, path)? else {
-            continue;
-        };
-        if let Some(png) = make_one(k, &bytes, entry.look.as_ref(), cart) {
+        if let Some((_, png)) = made(fetch, &entry, k, cart)? {
             return Ok(Some(png));
         }
     }
@@ -251,7 +278,14 @@ pub fn fetch_one(root: &Path, cart: Cart, index: &ArtIndex, agent: &ureq::Agent)
 }
 
 pub fn load_art_index(root: &Path) -> Result<ArtIndex, UpdateFail> {
-    load_index(root, &mut get_index)
+    let loaded = load_index(root, &mut get_index);
+    // The added systems' art is elsewhere, so Slot's art server being down must not stop it.
+    match &loaded {
+        Err(_) if slot_store::scan(root).is_ok_and(|c| c.iter().any(|c| c.platform.added())) => {
+            Ok(ArtIndex::default())
+        }
+        _ => loaded,
+    }
 }
 
 pub fn fetch_missing_with(
@@ -342,14 +376,14 @@ fn wants_box_art(root: &Path, cart: &Cart, index: &ArtIndex) -> bool {
     }
     rom::cached_crc(root, &cart.rom)
         .ok()
-        .and_then(|crc| index.get(crc))
+        .and_then(|crc| index.find(cart, crc))
         .is_some_and(|e| e.logo.is_some())
 }
 
 fn one_box(root: &Path, cart: Cart, index: &ArtIndex, fetch: Fetch) -> Outcome {
     let Some(entry) = rom::cached_crc(root, &cart.rom)
         .ok()
-        .and_then(|crc| index.get(crc))
+        .and_then(|crc| index.find(&cart, crc))
     else {
         return Outcome::Missed(cart.stem);
     };
@@ -407,8 +441,8 @@ pub fn studio_art_with(
     let Ok(crc) = rom::cached_crc(root, &cart.rom) else {
         return art;
     };
-    let entry = index.get(crc);
-    art.look = entry.and_then(|e| e.look.clone());
+    let entry = index.find(cart, crc);
+    art.look = entry.as_ref().and_then(|e| e.look.clone());
     let dir = root.join(make::STUDIO_CACHE);
     let label = make::label_path(root, cart);
     let worn = std::fs::read(&label).ok();
@@ -416,21 +450,16 @@ pub fn studio_art_with(
     let worn_tagged = worn.as_deref().is_some_and(|png| logo_tag(png).is_some());
     let mut seen: Vec<Vec<u8>> = worn_glance.iter().cloned().collect();
     for kind in [Kind::Real, Kind::Logo] {
-        let mut bytes = None;
-        if let Some(path) = entry.and_then(|e| path_of(e, kind)) {
-            match image(fetch, path) {
-                Ok(b) => bytes = b,
-                Err(e) => {
-                    art.failed = Some(e);
-                    return art;
-                }
-            }
-        }
-        let Some(bytes) = bytes else {
+        let Some(entry) = entry.as_deref() else {
             continue;
         };
-        let Some(png) = make_one(kind, &bytes, entry.and_then(|e| e.look.as_ref()), cart) else {
-            continue;
+        let (bytes, png) = match made(fetch, entry, kind, cart) {
+            Ok(Some(made)) => made,
+            Ok(None) => continue,
+            Err(e) => {
+                art.failed = Some(e);
+                return art;
+            }
         };
         let name = match kind {
             Kind::Real => "real.png",
@@ -618,7 +647,7 @@ fn ready(root: &Path) -> Result<(ArtIndex, ureq::Agent), UpdateFail> {
         return Err(UpdateFail::Clock);
     }
     update::wait_online()?;
-    let index = load_index(root, &mut get_index)?;
+    let index = load_art_index(root)?;
     Ok((index, update::agent(update::DOWNLOAD_TIMEOUT)))
 }
 
@@ -648,7 +677,7 @@ pub fn fetch_label(root: &Path, cart: &Cart) -> Result<bool, UpdateFail> {
         return Err(UpdateFail::Clock);
     }
     let agent = update::agent(update::DOWNLOAD_TIMEOUT);
-    let index = load_index(root, &mut get_index)?;
+    let index = load_art_index(root)?;
     let outcome = one_cart(
         root,
         cart.clone(),

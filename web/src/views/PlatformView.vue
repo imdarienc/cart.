@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { platformName, VIDEO_HOME, VIDEO_TAG } from '@/api/platforms'
+import { BIOS_TAGS, platformName, VIDEO_HOME, VIDEO_TAG } from '@/api/platforms'
 import Dropdown from '@/components/ui/Dropdown.vue'
 import type { DropdownItem } from '@/components/ui/Dropdown.vue'
 import BiosSlot from '@/components/platform/BiosSlot.vue'
@@ -20,9 +20,11 @@ const { t } = useI18n()
 const displayName = computed(() => platformName(props.tag))
 
 const hasVideo = computed(() => props.tag === VIDEO_HOME)
+const hasBios = computed(() => BIOS_TAGS.includes(props.tag))
 
 const activeTab = computed<TabKey>(() => {
-  if (props.tab === 'overlays' || props.tab === 'bios') return props.tab
+  if (props.tab === 'overlays') return props.tab
+  if (props.tab === 'bios' && hasBios.value) return props.tab
   return props.tab === 'video' && hasVideo.value ? 'video' : 'games'
 })
 
@@ -37,7 +39,7 @@ const tabs = computed(() => [
   { key: 'games' as TabKey, label: t('platform.tabGames') },
   ...(hasVideo.value ? [{ key: 'video' as TabKey, label: t('platform.tabVideo') }] : []),
   { key: 'overlays' as TabKey, label: t('platform.tabOverlays') },
-  { key: 'bios' as TabKey, label: t('platform.tabBios') },
+  ...(hasBios.value ? [{ key: 'bios' as TabKey, label: t('platform.tabBios') }] : []),
 ])
 
 function selectTab(tab: TabKey) {

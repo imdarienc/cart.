@@ -383,6 +383,96 @@ pub fn untagged(png: &[u8]) -> Vec<u8> {
     out
 }
 
+/// Below this share of a box showing, a crop of it no longer reads as that game.
+const SCENE_UNDER: f32 = 0.5;
+const BOX_TOP: f32 = 0.0;
+const SCENE_TOP: f32 = 0.42;
+
+/// Whether a box label for the platform is a scene with the logo over it.
+pub fn box_wants_logo(platform: Platform) -> bool {
+    const TALL_BOX: f32 = 0.7;
+    let (lw, lh) = size(platform);
+    TALL_BOX / (lw as f32 / lh as f32) < SCENE_UNDER
+}
+
+fn flatten(rgba: &mut [u8]) {
+    for p in rgba.chunks_exact_mut(4) {
+        let a = p[3] as u32;
+        for c in &mut p[..3] {
+            *c = ((*c as u32 * a + 127) / 255) as u8;
+        }
+        p[3] = 255;
+    }
+}
+
+/// The whole box standing in the middle, over a dark wash of its own colour.
+fn whole_box(art: &[u8], w: u32, h: u32, lw: u32, lh: u32) -> Option<Vec<u8>> {
+    let mean = art::cover_from(art, w, h, 1, 1, 0.5)?;
+    let deep = [mean[0] / 3, mean[1] / 3, mean[2] / 3];
+    let mut out = gradient(lw, lh, deep, pale_for(deep));
+    let (bw, bh) = ((lh as f32 * w as f32 / h as f32).round() as u32, lh);
+    let front = art::cover_from(art, w, h, bw.min(lw), bh, 0.5)?;
+    let (bw, x0) = (bw.min(lw), (lw - bw.min(lw)) / 2);
+    for y in 0..bh {
+        let to = ((y * lw + x0) * 4) as usize;
+        let from = (y * bw * 4) as usize;
+        let row = (bw * 4) as usize;
+        out[to..to + row].copy_from_slice(&front[from..from + row]);
+    }
+    Some(out)
+}
+
+fn has_white(logo: &[u8]) -> bool {
+    let solid = || logo.chunks_exact(4).filter(|p| p[3] >= 200);
+    let white = solid().filter(|p| p[..3].iter().all(|c| *c > 215)).count();
+    white * 20 > solid().count()
+}
+
+fn over_scene(mut scene: Vec<u8>, lw: u32, lh: u32, logo: &[u8], w: u32, h: u32) -> Vec<u8> {
+    let Some(bounds) = trim(logo, w, h) else {
+        return scene;
+    };
+    let (tw, th) = (bounds.2 - bounds.0, bounds.3 - bounds.1);
+    // A dark logo gets a light wash behind it. One with any white lettering would lose it there.
+    let wash: u32 = match hue::luma(logo) < BRIGHT && !has_white(logo) {
+        true => 235,
+        false => 14,
+    };
+    for y in 0..lh {
+        let t = ((y as f32 / lh as f32 - 0.4) / 0.6).max(0.0);
+        let a = (t * 205.0) as u32;
+        let from = (y * lw * 4) as usize;
+        for p in scene[from..from + (lw * 4) as usize].chunks_exact_mut(4) {
+            for c in &mut p[..3] {
+                *c = ((*c as u32 * (255 - a) + wash * a) / 255) as u8;
+            }
+        }
+    }
+    let Some(src) = IntSize::from_wh(tw, th)
+        .and_then(|size| Pixmap::from_vec(premultiplied(logo, w, bounds), size))
+    else {
+        return scene;
+    };
+    let scale = (lw as f32 * 0.6 / tw as f32).min(lh as f32 * 0.42 / th as f32);
+    let x = (lw as f32 - tw as f32 * scale) / 2.0;
+    let y = lh as f32 * 0.94 - th as f32 * scale;
+    let size = IntSize::from_wh(lw, lh).expect("the label's size is not zero");
+    let mut dst = Pixmap::from_vec(scene, size).expect("the scene is the label's size");
+    let paint = PixmapPaint {
+        quality: FilterQuality::Bicubic,
+        ..PixmapPaint::default()
+    };
+    dst.draw_pixmap(
+        0,
+        0,
+        src.as_ref(),
+        &paint,
+        Transform::from_row(scale, 0.0, 0.0, scale, x, y),
+        None,
+    );
+    dst.take()
+}
+
 pub struct Label {
     logo: Option<(Vec<u8>, u32, u32)>,
     lw: u32,
@@ -416,12 +506,33 @@ impl Label {
         let (art, w, h) = art::decode_png_bytes(png)?;
         let (lw, lh) = size(platform);
         let mut rgba = art::cover_rgba(&art, w, h, lw, lh)?;
-        for p in rgba.chunks_exact_mut(4) {
-            let a = p[3] as u32;
-            for c in &mut p[..3] {
-                *c = ((*c as u32 * a + 127) / 255) as u8;
-            }
-            p[3] = 255;
+        flatten(&mut rgba);
+        Some(Label {
+            logo: None,
+            lw,
+            lh,
+            deep: [0; 3],
+            band: None,
+            rgba,
+        })
+    }
+
+    /// A label made from a game's box art. The title is at the top of nearly every box, so a crop
+    /// keeps the top. Where the label is much wider than the box a crop would lose the title, so it
+    /// is a scene from the middle of the box with the game's logo over it, as those carts have.
+    pub fn boxed(png: &[u8], logo: Option<&[u8]>, platform: Platform) -> Option<Label> {
+        let (art, w, h) = art::decode_png_bytes(png)?;
+        let (lw, lh) = size(platform);
+        let shown = (w as f32 / h as f32) / (lw as f32 / lh as f32);
+        let logo = logo.and_then(art::decode_png_bytes);
+        let mut rgba = match (shown < SCENE_UNDER, &logo) {
+            (false, _) => art::cover_from(&art, w, h, lw, lh, BOX_TOP)?,
+            (true, Some(_)) => art::cover_from(&art, w, h, lw, lh, SCENE_TOP)?,
+            (true, None) => whole_box(&art, w, h, lw, lh)?,
+        };
+        flatten(&mut rgba);
+        if let (true, Some((logo, w, h))) = (shown < SCENE_UNDER, &logo) {
+            rgba = over_scene(rgba, lw, lh, logo, *w, *h);
         }
         Some(Label {
             logo: None,
