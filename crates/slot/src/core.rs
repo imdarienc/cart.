@@ -159,6 +159,12 @@ fn open_named(
                     palette,
                 );
                 apply_blending_off(&mut opened, core);
+                if platform.added() {
+                    opened.use_own_size();
+                }
+                if platform.has_xy() {
+                    opened.give_xy();
+                }
                 if let Some(player) = link {
                     apply_link_options(&mut opened, core, player);
                 }
@@ -177,8 +183,10 @@ pub fn palette_for(
     rom: &Path,
     link: Option<u8>,
 ) -> Option<GbColors> {
-    (link.is_none() && platform.hardware() != Platform::Gba && slot_store::gb::is_dmg_only(rom))
-        .then_some(chosen)
+    (link.is_none()
+        && matches!(platform, Platform::Gb | Platform::Gbc)
+        && slot_store::gb::is_dmg_only(rom))
+    .then_some(chosen)
 }
 
 fn report_missing(core: Core, paths: &[PathBuf]) {
@@ -201,6 +209,7 @@ pub fn colour_option(
     match which {
         #[cfg(feature = "nds")]
         Core::Dsperate => None,
+        Core::Fceumm | Core::Snes9x | Core::GenesisPlusGx => None,
         Core::Mgba => Some((
             "mgba_color_correction",
             if on && platform == Platform::Gb {
@@ -252,6 +261,9 @@ pub fn sunlight_at(local_secs: i64) -> u8 {
 
 pub fn blending_off(which: Core) -> (&'static str, &'static str) {
     match which {
+        Core::Fceumm => ("fceumm_ntsc_filter", "disabled"),
+        Core::Snes9x => ("snes9x_blargg", "disabled"),
+        Core::GenesisPlusGx => ("genesis_plus_gx_lcd_filter", "disabled"),
         Core::Mgba => ("mgba_interframe_blending", "OFF"),
         Core::Gpsp => ("gpsp_frame_mixing", "disabled"),
         Core::Gambatte => ("gambatte_mix_frames", "disabled"),
@@ -295,6 +307,31 @@ fn init_options(core: Core) -> &'static [(&'static str, &'static str)] {
     }
 }
 
+/// What the added systems' cores are set to. The picture is cropped to what a television showed,
+/// and opposite directions together are refused, as the pads refused them.
+pub fn added_options(which: Core) -> &'static [(&'static str, &'static str)] {
+    match which {
+        Core::Fceumm => &[
+            ("fceumm_overscan_v_top", "8"),
+            ("fceumm_overscan_v_bottom", "8"),
+            ("fceumm_overscan_h_left", "0"),
+            ("fceumm_overscan_h_right", "0"),
+            ("fceumm_turbo_enable", "None"),
+            ("fceumm_up_down_allowed", "disabled"),
+        ],
+        Core::Snes9x => &[
+            ("snes9x_overscan", "auto"),
+            ("snes9x_up_down_allowed", "disabled"),
+        ],
+        Core::GenesisPlusGx => &[
+            ("genesis_plus_gx_overscan", "disabled"),
+            ("genesis_plus_gx_gg_extra", "disabled"),
+            ("genesis_plus_gx_blargg_ntsc_filter", "disabled"),
+        ],
+        _ => &[],
+    }
+}
+
 pub fn apply_core_options(
     core: &mut LibretroCore,
     which: Core,
@@ -304,8 +341,11 @@ pub fn apply_core_options(
     colour: bool,
     palette: Option<GbColors>,
 ) {
-    if which != Core::Gambatte {
+    if matches!(which, Core::Mgba | Core::Gpsp | Core::GenesisPlusGx) {
         core.set_option(&format!("{}_frameskip", which.as_str()), "auto");
+    }
+    for (key, value) in added_options(which) {
+        core.set_option(key, value);
     }
     if which == Core::Mgba {
         core.set_option("mgba_sgb_borders", "OFF");

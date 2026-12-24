@@ -529,6 +529,9 @@ impl Rack {
     }
 }
 
+/// The shape of the screen the added systems were played on: a television, or the Game Gear's LCD.
+const SCREEN_4_3: (u32, u32) = (4, 3);
+
 const RECENTS_AT: usize = 0;
 const FAVORITES_AT: usize = 1;
 
@@ -717,7 +720,7 @@ pub struct App {
     seated_platform: Option<Platform>,
     pub romm: crate::romm::RommConf,
     quick_palette_faces: Option<[(TexId, u32, u32); 2]>,
-    quick_overlay_faces: [Option<[(TexId, u32, u32); 2]>; 4],
+    quick_overlay_faces: [Option<[(TexId, u32, u32); 2]>; OVERLAY_SLOTS],
     overlay_cache: std::sync::Mutex<Vec<OverlayScan>>,
     overlay_files: std::sync::Mutex<Vec<(Platform, std::time::Instant, Option<PathBuf>)>>,
     game_bezel: Option<TexId>,
@@ -1219,7 +1222,7 @@ impl App {
             seated_platform: None,
             romm: crate::romm::RommConf::default(),
             quick_palette_faces: None,
-            quick_overlay_faces: [None; 4],
+            quick_overlay_faces: [None; OVERLAY_SLOTS],
             overlay_cache: std::sync::Mutex::new(Vec::new()),
             overlay_files: std::sync::Mutex::new(Vec::new()),
             game_bezel: None,
@@ -2632,8 +2635,11 @@ impl App {
         if self.single_cart() {
             hidden.push(QuickRow::ExitGame);
         }
-        if self.playing_platform().hardware() != Platform::Gba {
+        if !self.playing_platform().has_shoulders() {
             hidden.extend([QuickRow::GameL, QuickRow::GameR]);
+        }
+        if self.playing_platform().added() {
+            hidden.push(QuickRow::ColourCorrection);
         }
         #[cfg(feature = "nds")]
         if self.playing_platform() == Platform::Nds {
@@ -2735,6 +2741,7 @@ impl App {
         let hardware = match self.playing_platform().hardware() {
             #[cfg(feature = "nds")]
             Platform::Nds => Platform::Gba,
+            p if p.added() => Platform::Gba,
             p => p,
         };
         match (row, hardware) {
@@ -3381,10 +3388,9 @@ impl App {
         }
     }
 
-    pub fn set_gb_cart_shadows(&mut self, notched: TexId, rounded: TexId) {
+    pub fn set_pak_shadow(&mut self, shell: GbShell, face: TexId) {
         for (_, shelf) in &mut self.shelves {
-            shelf.set_gb_shadow(GbShell::Notched, notched);
-            shelf.set_gb_shadow(GbShell::Rounded, rounded);
+            shelf.set_gb_shadow(shell, face);
         }
     }
 
@@ -3394,10 +3400,9 @@ impl App {
         }
     }
 
-    pub fn set_gb_cart_backings(&mut self, notched: TexId, rounded: TexId) {
+    pub fn set_pak_backing(&mut self, shell: GbShell, face: TexId) {
         for (_, shelf) in &mut self.shelves {
-            shelf.set_gb_backing(GbShell::Notched, notched);
-            shelf.set_gb_backing(GbShell::Rounded, rounded);
+            shelf.set_gb_backing(shell, face);
         }
     }
 
@@ -3669,6 +3674,9 @@ impl App {
         if platform == Platform::Nds {
             return slot_gfx::game_layout(self.panel, platform.picture(), sizing);
         }
+        if platform.added() {
+            return slot_gfx::game_layout(self.panel, SCREEN_4_3, sizing);
+        }
         let picture = match source == WHOLE_TEXTURE {
             true => (slot_gfx::SRC_W, slot_gfx::SRC_H),
             false => platform.picture(),
@@ -3684,7 +3692,7 @@ impl App {
     }
 
     fn slot_owns_the_shoulders(&self) -> bool {
-        matches!(self.phase, Phase::Playing { .. }) && self.platform.hardware() != Platform::Gba
+        matches!(self.phase, Phase::Playing { .. }) && !self.platform.has_shoulders()
     }
 
     pub fn taken_buttons(&self) -> Vec<Btn> {
@@ -4059,6 +4067,9 @@ impl App {
     }
 
     pub fn picture_rect(&self) -> [f32; 4] {
+        if self.platform.added() {
+            return WHOLE_TEXTURE;
+        }
         let (w, h) = self.platform.picture();
         let (sw, sh) = (slot_gfx::SRC_W as f32, slot_gfx::SRC_H as f32);
         let (x, y) = ((sw - w as f32) / 2.0, (sh - h as f32) / 2.0);
@@ -4244,6 +4255,8 @@ impl App {
             #[cfg(feature = "nds")]
             Platform::Nds => Shader::Off,
             Platform::Gb | Platform::Gbc => Shader::Simpletex,
+            Platform::GameGear => Shader::Lcd3x,
+            Platform::Nes | Platform::Snes | Platform::Genesis => Shader::Shimmerless,
         }
     }
 
@@ -4251,6 +4264,7 @@ impl App {
         use slot_gfx::ScreenEffect;
         match self.screen_shader() {
             Shader::Off => ScreenEffect::None,
+            Shader::Lcd3x if self.playing_platform().added() => ScreenEffect::LcdGrid,
             Shader::Lcd3x => ScreenEffect::lcd_for(self.panel),
             Shader::Grid => ScreenEffect::Grid,
             Shader::Dot => ScreenEffect::Dot,
@@ -4272,6 +4286,7 @@ impl App {
             Platform::Gba | Platform::Gbav => self.state.colour_correction_gba,
             #[cfg(feature = "nds")]
             Platform::Nds => false,
+            Platform::Nes | Platform::Snes | Platform::Genesis | Platform::GameGear => false,
             Platform::Gb => self.state.colour_correction_gb,
             Platform::Gbc => self.state.colour_correction_gbc,
         }
@@ -5360,6 +5375,9 @@ impl App {
                 Platform::Gba | Platform::Gbav => QuickRow::GbaColourCorrection,
                 #[cfg(feature = "nds")]
                 Platform::Nds => return true,
+                Platform::Nes | Platform::Snes | Platform::Genesis | Platform::GameGear => {
+                    return true
+                }
                 Platform::Gb => QuickRow::GbColourCorrection,
                 Platform::Gbc => QuickRow::GbcColourCorrection,
             };
@@ -5850,6 +5868,7 @@ impl App {
         }
         let lit = match self.playing_platform() {
             Platform::Gb => [0x9b, 0xa5, 0x82],
+            p if p.on_tv() => [0x2c, 0x2e, 0x34],
             _ => [0xe6, 0xe4, 0xda],
         };
         let k = (self.blank_s / BLANK_WARM_S).min(1.0);
@@ -9148,6 +9167,9 @@ impl App {
         let Some(cart) = self.shelf().carts.get(self.shelf().index) else {
             return;
         };
+        if Core::only(cart.platform).is_some() {
+            return;
+        }
         let seat =
             slot_store::core_for_platform(&root, &cart.stem, cart.platform, self.state.gb_core);
         let now = self.now();
@@ -14387,13 +14409,19 @@ struct OverlayScan {
     entries: Vec<slot_store::OverlayEntry>,
 }
 
+pub const OVERLAY_SLOTS: usize = 8;
+
 pub fn overlay_slot(platform: Platform) -> usize {
     match platform {
         Platform::Gba | Platform::Gbav => 0,
         Platform::Gb => 1,
         Platform::Gbc => 2,
+        Platform::Nes => 3,
+        Platform::Snes => 4,
+        Platform::Genesis => 5,
+        Platform::GameGear => 6,
         #[cfg(feature = "nds")]
-        Platform::Nds => 3,
+        Platform::Nds => 7,
     }
 }
 

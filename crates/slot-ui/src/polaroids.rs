@@ -40,6 +40,14 @@ pub fn photo_face(entry: &StateEntry) -> PhotoFace {
     }
 }
 
+/// The photo at the size it was taken, for a system whose picture is not laid out on the GBA's.
+pub fn photo_face_own(entry: &StateEntry) -> PhotoFace {
+    match art::decode(&entry.thumb) {
+        Some((rgba, w, h)) => PhotoFace { rgba, w, h },
+        None => photo_face(entry),
+    }
+}
+
 pub struct Polaroids {
     pub entries: Vec<StateEntry>,
     pub index: usize,

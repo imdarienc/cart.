@@ -12,13 +12,13 @@ use slot_ui::{
     badge_face, bare_board_face, cart_shadow, chip_face, chip_face_text, chip_shadow_face,
     core_button_legends, date_time_text, default_game_bezel_face, delete_legends, footer_ink,
     gb_cart_shadow, hint_face, icon_face, link_button_legends, menu_detail_face, menu_face, padded,
-    photo_face, prompt_legends, quick_description_face, quick_label_face, quick_legend_faces,
-    quick_pointer_face, quick_value_face, quick_warning_value_face, rebuild_count_face,
-    rebuild_title_face, repair_legends, slot_back, slot_back_light, slot_front, slot_front_light,
-    socket_face, socket_face_text, sticker_face, time_text, title_face, toast_face,
-    update_cart_face, update_legends, wallpaper_face, word_ink, BezelArt, CartFace, GbShell, Icon,
-    LinkBadge, PowerChoice, QuickMenuFaces, QuickRow, QuickValue, RebuildScreen, StickerFields,
-    Toast, UndoFace, ALERT_PX, BOLT_PX, HUD_ICON_PX, HUD_INK, LEGEND, TURN_PAD,
+    photo_face, photo_face_own, prompt_legends, quick_description_face, quick_label_face,
+    quick_legend_faces, quick_pointer_face, quick_value_face, quick_warning_value_face,
+    rebuild_count_face, rebuild_title_face, repair_legends, slot_back, slot_back_light, slot_front,
+    slot_front_light, socket_face, socket_face_text, sticker_face, time_text, title_face,
+    toast_face, update_cart_face, update_legends, wallpaper_face, word_ink, BezelArt, CartFace,
+    GbShell, Icon, LinkBadge, PowerChoice, QuickMenuFaces, QuickRow, QuickValue, RebuildScreen,
+    StickerFields, Toast, UndoFace, ALERT_PX, BOLT_PX, HUD_ICON_PX, HUD_INK, LEGEND, TURN_PAD,
 };
 
 use crate::app::{App, LinkRow, Phase, UpdateCart, UpdateScene};
@@ -766,21 +766,19 @@ impl Frontend {
         let shadow = cart_shadow();
         let id = compositor.create_texture(shadow.w, shadow.h, &shadow.rgba);
         self.session.app_mut().set_cart_shadow(id);
-        let notched = gb_cart_shadow(GbShell::Notched);
-        let notched = compositor.create_texture(notched.w, notched.h, &notched.rgba);
-        let rounded = gb_cart_shadow(GbShell::Rounded);
-        let rounded = compositor.create_texture(rounded.w, rounded.h, &rounded.rgba);
-        self.session.app_mut().set_gb_cart_shadows(notched, rounded);
+        for shell in GbShell::ALL {
+            let face = gb_cart_shadow(shell);
+            let id = compositor.create_texture(face.w, face.h, &face.rgba);
+            self.session.app_mut().set_pak_shadow(shell, id);
+        }
         let board = slot_ui::cart_backing(None);
         let board = compositor.create_texture(board.w, board.h, &board.rgba);
         self.session.app_mut().set_cart_backing(board);
-        let notched = slot_ui::cart_backing(Some(GbShell::Notched));
-        let notched = compositor.create_texture(notched.w, notched.h, &notched.rgba);
-        let rounded = slot_ui::cart_backing(Some(GbShell::Rounded));
-        let rounded = compositor.create_texture(rounded.w, rounded.h, &rounded.rgba);
-        self.session
-            .app_mut()
-            .set_gb_cart_backings(notched, rounded);
+        for shell in GbShell::ALL {
+            let face = slot_ui::cart_backing(Some(shell));
+            let id = compositor.create_texture(face.w, face.h, &face.rgba);
+            self.session.app_mut().set_pak_backing(shell, id);
+        }
         let slot = {
             let mut upload =
                 |bytes: &[u8]| compositor.create_texture(slot_ui::SLOT_W, slot_ui::SLOT_H, bytes);
@@ -1208,7 +1206,8 @@ impl Frontend {
         {
             let launch = self.session.launches();
             self.picture_is(Picture::Game(launch, frame.cut()), compositor);
-            compositor.upload_game(&frame);
+            let (w, h) = frame.size();
+            compositor.upload_game_sized(&frame, w, h);
             crate::latency::taken();
         }
         self.cart_faces.sync(self.session.app_mut(), compositor);
@@ -1746,7 +1745,11 @@ fn sync_switcher(app: &mut App, compositor: &mut Compositor, texes: Faces, state
     if !state.open {
         state.open = true;
         state.titled = None;
-        let faces: Vec<_> = app.polaroid_entries().iter().map(photo_face).collect();
+        let photo = match app.playing_platform().added() {
+            true => photo_face_own,
+            false => photo_face,
+        };
+        let faces: Vec<_> = app.polaroid_entries().iter().map(photo).collect();
         let ids = faces
             .iter()
             .enumerate()

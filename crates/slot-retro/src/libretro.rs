@@ -14,16 +14,24 @@ use crate::rumble::Rumble;
 
 const VIDEO_BYTES: usize = (GBA_W * GBA_H * 4) as usize;
 
+/// More than any picture the cores draw, so a bad size is dropped instead of allocated.
+const MAX_W: u32 = 1024;
+const MAX_H: u32 = 1024;
+
 static LIVE: AtomicBool = AtomicBool::new(false);
 
 #[derive(Copy, Clone, PartialEq, Eq)]
 enum PixelFormat {
+    Xrgb1555,
     Xrgb8888,
     Rgb565,
 }
 
 struct Host {
     video: Vec<u8>,
+    /// The size of the picture in `video`. Fixed at the GBA's unless the core sets its own.
+    size: (u32, u32),
+    own_size: bool,
     format: PixelFormat,
     audio: Vec<i16>,
     inputs: [u16; 2],
@@ -89,6 +97,7 @@ unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
             let want = match *(data as *const c_uint) {
                 PIXEL_FORMAT_XRGB8888 => PixelFormat::Xrgb8888,
                 PIXEL_FORMAT_RGB565 => PixelFormat::Rgb565,
+                PIXEL_FORMAT_0RGB1555 => PixelFormat::Xrgb1555,
                 _ => return false,
             };
             with_host(|h| h.format = want).is_some()
@@ -310,19 +319,39 @@ unsafe extern "C" fn video_refresh(
         return;
     }
     with_host(|h| {
-        let cols = width.min(GBA_W) as usize;
-        let rows = height.min(GBA_H) as usize;
-        let ox = (GBA_W as usize - cols) / 2;
-        let oy = (GBA_H as usize - rows) / 2;
-        if cols != GBA_W as usize || rows != GBA_H as usize {
+        if h.own_size && (width, height) != h.size {
+            if width == 0 || height == 0 || width > MAX_W || height > MAX_H {
+                return;
+            }
+            h.size = (width, height);
+            h.video.clear();
+            h.video.resize((width * height * 4) as usize, 0);
+        }
+        let (full_w, full_h) = h.size;
+        let cols = width.min(full_w) as usize;
+        let rows = height.min(full_h) as usize;
+        let ox = (full_w as usize - cols) / 2;
+        let oy = (full_h as usize - rows) / 2;
+        if cols != full_w as usize || rows != full_h as usize {
             h.video.fill(0);
         }
         for y in 0..rows {
             let src = (data as *const u8).add(y * pitch);
-            let row = ((y + oy) * GBA_W as usize + ox) * 4;
+            let row = ((y + oy) * full_w as usize + ox) * 4;
             match h.format {
                 PixelFormat::Xrgb8888 => {
                     ptr::copy_nonoverlapping(src, h.video.as_mut_ptr().add(row), cols * 4);
+                }
+                PixelFormat::Xrgb1555 => {
+                    for x in 0..cols {
+                        let p = ptr::read_unaligned((src as *const u16).add(x));
+                        let o = row + x * 4;
+                        for (at, shift) in [(0, 0), (1, 5), (2, 10)] {
+                            let c = ((p >> shift) & 0x1f) as u8;
+                            h.video[o + at] = (c << 3) | (c >> 2);
+                        }
+                        h.video[o + 3] = 0;
+                    }
                 }
                 PixelFormat::Rgb565 => {
                     for x in 0..cols {
@@ -383,6 +412,7 @@ pub struct LibretroCore {
     av: AvInfo,
     loaded: bool,
     state_size: Option<(usize, usize)>,
+    takes_xy: bool,
     _lib: Library,
 }
 
@@ -438,6 +468,16 @@ impl LibretroCore {
         self.host.options_dirty = true;
     }
 
+    /// Hand out the core's picture at the size it draws, instead of centred on the GBA's.
+    pub fn use_own_size(&mut self) {
+        self.host.own_size = true;
+    }
+
+    /// Give the core X and Y as buttons of their own, instead of turning them into turbo.
+    pub fn give_xy(&mut self) {
+        self.takes_xy = true;
+    }
+
     pub fn options(&self) -> Vec<(String, String)> {
         self.host
             .options
@@ -472,6 +512,8 @@ impl LibretroCore {
         }
         let mut host = Box::new(Host {
             video: vec![0; VIDEO_BYTES],
+            size: (GBA_W, GBA_H),
+            own_size: false,
             format: PixelFormat::Xrgb8888,
             audio: Vec::new(),
             inputs: [0; 2],
@@ -511,6 +553,7 @@ impl LibretroCore {
             },
             loaded: false,
             state_size: None,
+            takes_xy: false,
             _lib: lib,
         })
     }
@@ -625,6 +668,14 @@ impl RetroCore for LibretroCore {
         unsafe { report_audio_status(skip) };
     }
 
+    fn video_size(&self) -> (u32, u32) {
+        self.host.size
+    }
+
+    fn takes_xy(&self) -> bool {
+        self.takes_xy
+    }
+
     fn video_xrgb8888(&self) -> &[u8] {
         &self.host.video
     }
@@ -733,6 +784,8 @@ mod tests {
     fn host_with(options: HashMap<String, CString>, options_dirty: bool) -> Box<Host> {
         Box::new(Host {
             video: vec![0; VIDEO_BYTES],
+            size: (GBA_W, GBA_H),
+            own_size: false,
             format: PixelFormat::Xrgb8888,
             audio: Vec::new(),
             inputs: [0; 2],

@@ -82,7 +82,7 @@ pub struct Layout {
 pub fn layout(canvas_w: f32, platform: Platform) -> Layout {
     let narrow = canvas_w < 700.0;
     let (w, ratio) = match platform {
-        Platform::Gba | Platform::Gbav => (
+        p if slot_ui::wide_cart(p) && !is_ds(p) => (
             if narrow {
                 268.0
             } else {
@@ -100,16 +100,14 @@ pub fn layout(canvas_w: f32, platform: Platform) -> Layout {
                 / slot_ui::CART_W as f32,
             slot_ui::DS_CART_H as f32 / slot_ui::DS_CART_W as f32,
         ),
-        Platform::Gb | Platform::Gbc => (
+        _ => (
             if narrow { 248.0 } else { GB_CART_W as f32 },
             GB_CART_H as f32 / GB_CART_W as f32,
         ),
     };
     let inset = match platform {
-        Platform::Gba | Platform::Gbav => 0.0,
-        #[cfg(feature = "nds")]
-        Platform::Nds => 0.0,
-        Platform::Gb | Platform::Gbc => w * GB_ART_INSET / GB_CART_W as f32,
+        p if slot_ui::wide_cart(p) => 0.0,
+        _ => w * GB_ART_INSET / GB_CART_W as f32,
     };
     let h = w * ratio;
     let (sin, cos) = CART_TILT.to_radians().abs().sin_cos();
@@ -119,6 +117,7 @@ pub fn layout(canvas_w: f32, platform: Platform) -> Layout {
         #[cfg(feature = "nds")]
         Platform::Nds => slot_ui::DS_LABEL_W as f32 / slot_ui::DS_CART_W as f32,
         Platform::Gb | Platform::Gbc => slot_ui::GB_LABEL_W as f32 / GB_CART_W as f32,
+        p => slot_ui::pak_label_width(p) as f32 / slot_ui::cart_box(p).0 as f32,
     };
     let printer = w * sticker + 2.0 * (SLIP_PAD + PRINTER_LIP);
     let margin = ((canvas_w - wide - printer) / 3.0).floor().max(EDGE);
@@ -600,8 +599,8 @@ pub fn marker_rest(canvas_w: f32, cart: &slot_store::Cart) -> MarkerRest {
     let cap_len = cap_end - cap_top;
     let reach = (units + CAP_GAP + cap_len) / units;
     let inset = match cart.platform {
-        Platform::Gb | Platform::Gbc => l.cart_w * GB_ART_INSET / GB_CART_W as f32,
-        _ => 0.0,
+        p if slot_ui::wide_cart(p) => 0.0,
+        _ => l.cart_w * GB_ART_INSET / GB_CART_W as f32,
     };
     let (sin, cos) = CART_TILT.to_radians().abs().sin_cos();
     let tall = l.cart_h * cos + (l.cart_w - 2.0 * inset) * sin;
@@ -675,10 +674,19 @@ pub fn tray(canvas_w: f32, cart: &slot_store::Cart) -> Tray {
     }
 }
 
+fn is_ds(platform: Platform) -> bool {
+    #[cfg(feature = "nds")]
+    if platform == Platform::Nds {
+        return true;
+    }
+    let _ = platform;
+    false
+}
+
 pub fn peel_well(cart: &slot_store::Cart) -> (f32, [u32; 4]) {
     let scale = match cart.platform {
-        Platform::Gb | Platform::Gbc => 0.72,
-        _ => 1.0,
+        p if slot_ui::wide_cart(p) => 1.0,
+        _ => 0.72,
     };
     (scale, well_of(cart))
 }
@@ -700,18 +708,7 @@ pub fn well_of(cart: &slot_store::Cart) -> [u32; 4] {
             slot_ui::LABEL_W,
             slot_ui::LABEL_H,
         ],
-        Some(slot_ui::GbShell::Notched) => [
-            slot_ui::GB_LABEL_X,
-            slot_ui::GB_LABEL_Y,
-            slot_ui::GB_LABEL_W,
-            slot_ui::GB_LABEL_H,
-        ],
-        Some(slot_ui::GbShell::Rounded) => [
-            slot_ui::GBC_LABEL_X,
-            slot_ui::GBC_LABEL_Y,
-            slot_ui::GBC_LABEL_W,
-            slot_ui::GBC_LABEL_H,
-        ],
+        Some(shell) => slot_ui::pak_label(shell).into(),
     }
 }
 
@@ -721,6 +718,10 @@ pub fn shelf_rect(canvas: slot_gfx::Canvas, cart: &slot_store::Cart) -> [f32; 4]
         #[cfg(feature = "nds")]
         Platform::Nds => (slot_ui::DS_CART_W as f32, slot_ui::DS_CART_H as f32),
         Platform::Gb | Platform::Gbc => (GB_CART_W as f32, GB_CART_H as f32),
+        p => {
+            let (w, h) = slot_ui::cart_box(p);
+            (w as f32, h as f32)
+        }
     };
     [(canvas.w - w) / 2.0, slot_ui::rest_y(canvas, h), w, h]
 }

@@ -38,10 +38,10 @@ pub fn foot_y(canvas: Canvas, h: f32) -> f32 {
 
 pub fn box_size(platform: Platform) -> (u32, u32) {
     match platform {
-        Platform::Gba | Platform::Gbav => (318, 282),
+        Platform::Gba | Platform::Gbav | Platform::Snes | Platform::Genesis => (318, 282),
         #[cfg(feature = "nds")]
         Platform::Nds => (318, 282),
-        Platform::Gb | Platform::Gbc => (312, 277),
+        Platform::Gb | Platform::Gbc | Platform::Nes | Platform::GameGear => (312, 277),
     }
 }
 
@@ -69,11 +69,9 @@ pub struct Shelf {
     wrapped: Vec<Option<TexId>>,
     interiors: Vec<Option<TexId>>,
     shadow: Option<TexId>,
-    gb_shadow: Option<TexId>,
-    gbc_shadow: Option<TexId>,
+    pak_shadows: [Option<TexId>; GbShell::COUNT],
     backing: Option<TexId>,
-    gb_backing: Option<TexId>,
-    gbc_backing: Option<TexId>,
+    pak_backings: [Option<TexId>; GbShell::COUNT],
     hearted: Vec<bool>,
     heart: Option<(TexId, f32, f32)>,
     ride: f32,
@@ -94,11 +92,9 @@ impl Shelf {
             index: 0,
             scroll: 0.0,
             shadow: None,
-            gb_shadow: None,
-            gbc_shadow: None,
+            pak_shadows: [None; GbShell::COUNT],
             backing: None,
-            gb_backing: None,
-            gbc_backing: None,
+            pak_backings: [None; GbShell::COUNT],
             ride: 0.0,
             vel: 0.0,
             held: None,
@@ -150,11 +146,9 @@ impl Shelf {
     pub fn empty_like(&self) -> Shelf {
         Shelf {
             shadow: self.shadow,
-            gb_shadow: self.gb_shadow,
-            gbc_shadow: self.gbc_shadow,
+            pak_shadows: self.pak_shadows,
             backing: self.backing,
-            gb_backing: self.gb_backing,
-            gbc_backing: self.gbc_backing,
+            pak_backings: self.pak_backings,
             heart: self.heart,
             ..Shelf::new(Vec::new())
         }
@@ -212,10 +206,7 @@ impl Shelf {
     }
 
     pub fn set_gb_shadow(&mut self, shell: GbShell, face: TexId) {
-        match shell {
-            GbShell::Notched => self.gb_shadow = Some(face),
-            GbShell::Rounded => self.gbc_shadow = Some(face),
-        }
+        self.pak_shadows[shell as usize] = Some(face);
     }
 
     pub fn set_backing(&mut self, face: TexId) {
@@ -223,10 +214,7 @@ impl Shelf {
     }
 
     pub fn set_gb_backing(&mut self, shell: GbShell, face: TexId) {
-        match shell {
-            GbShell::Notched => self.gb_backing = Some(face),
-            GbShell::Rounded => self.gbc_backing = Some(face),
-        }
+        self.pak_backings[shell as usize] = Some(face);
     }
 
     pub fn set_faces(&mut self, faces: Vec<TexId>) {
@@ -301,8 +289,7 @@ impl Shelf {
     fn backing_of(&self, i: usize) -> Option<TexId> {
         match self.shell(i) {
             None => self.backing,
-            Some(GbShell::Notched) => self.gb_backing,
-            Some(GbShell::Rounded) => self.gbc_backing,
+            Some(shell) => self.pak_backings[shell as usize],
         }
     }
 
@@ -477,7 +464,10 @@ impl Shelf {
 
     fn slot_width(&self, slot: i32) -> (f32, bool) {
         match self.cart_at_offset(slot).map(|i| self.carts[i].platform) {
-            Some(Platform::Gba | Platform::Gbav) | None => (CART_W as f32, true),
+            None => (CART_W as f32, true),
+            Some(Platform::Gba | Platform::Gbav | Platform::Snes | Platform::Genesis) => {
+                (CART_W as f32, true)
+            }
             Some(p) => (cart_box(p).0 as f32, false),
         }
     }
@@ -711,8 +701,7 @@ impl Shelf {
             if alpha < 1.0 && !is_ds(cart.platform) {
                 let backing = match self.shell(i) {
                     None => self.shadow,
-                    Some(GbShell::Notched) => self.gb_shadow,
-                    Some(GbShell::Rounded) => self.gbc_shadow,
+                    Some(shell) => self.pak_shadows[shell as usize],
                 };
                 if let Some(tex) = backing {
                     out.push(Draw::Tex {

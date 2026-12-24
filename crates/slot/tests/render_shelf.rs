@@ -48,7 +48,8 @@ fn upload_shelf_faces(app: &mut App, c: &mut Compositor) {
     let notched = tex(c, notched.w, notched.h, &notched.rgba);
     let rounded = gb_cart_shadow(GbShell::Rounded);
     let rounded = tex(c, rounded.w, rounded.h, &rounded.rgba);
-    app.set_gb_cart_shadows(notched, rounded);
+    app.set_pak_shadow(GbShell::Notched, notched);
+    app.set_pak_shadow(GbShell::Rounded, rounded);
 
     let sockets = Core::ALL
         .iter()

@@ -1,6 +1,7 @@
 use resvg::tiny_skia::{FilterQuality, IntSize, Pixmap, PixmapPaint, Transform};
 use slot_store::Platform;
 
+use crate::silhouette::GbShell;
 use crate::{art, hue};
 
 const GLANCE_W: usize = 32;
@@ -24,8 +25,23 @@ pub fn size(platform: Platform) -> (u32, u32) {
         #[cfg(feature = "nds")]
         Platform::Nds => (DS_W, DS_H),
         Platform::Gb | Platform::Gbc => (GB_W, GB_H),
+        Platform::Nes | Platform::Snes | Platform::Genesis | Platform::GameGear => {
+            let (_, _, w, h) = added_well(platform);
+            (w * 4, h * 4)
+        }
     }
 }
+
+fn added_well(platform: Platform) -> (u32, u32, u32, u32) {
+    crate::cart::pak_label(GbShell::added(platform).unwrap_or(GbShell::Notched))
+}
+
+const ADDED: [Platform; 4] = [
+    Platform::Nes,
+    Platform::Snes,
+    Platform::Genesis,
+    Platform::GameGear,
+];
 
 const BOX_W_OF: f32 = 920.0 / W as f32;
 const BOX_H_OF: f32 = 423.0 / 640.0;
@@ -181,6 +197,10 @@ impl Band {
 }
 
 fn shown(lw: u32, lh: u32) -> (u32, u32, u32, u32) {
+    // An added system's label is drawn at its well's own shape, so all of it shows.
+    if ADDED.iter().any(|p| size(*p) == (lw, lh)) {
+        return (0, 0, lw, lh);
+    }
     let (ww, wh) = if (lw, lh) == (W, H) {
         (crate::cart::LABEL_W, crate::cart::LABEL_H)
     } else {

@@ -1,0 +1,20 @@
+Redraw every tile after loading a state on Game Gear and Master System hardware.
+Without this a Game Gear game goes black when a state is loaded.
+
+diff --git a/core/vdp_ctrl.c b/core/vdp_ctrl.c
+index 3f0e1b7..594b791 100644
+--- a/core/vdp_ctrl.c
++++ b/core/vdp_ctrl.c
+@@ -632,8 +632,10 @@ int vdp_context_load(uint8 *state)
+     color_update_m4(0x40, *(uint16 *)&cram[(0x10 | (border & 0x0F)) << 1]);
+   }
+ 
+-  /* If we have a tile cache with any clean tiles */
+-  if (bg_list_index_save != bg_list_index)
++  /* If we have a tile cache with any clean tiles. On Master System and Game Gear hardware the
++     register writes above have already marked every tile dirty, so vdp_set_all_vram would put none
++     of them back on the list and the cache would never be redrawn: invalidate it all instead. */
++  if ((system_hw >= SYSTEM_MD) && (bg_list_index_save != bg_list_index))
+   {
+     /* Restore index value */
+     bg_list_index = bg_list_index_save;

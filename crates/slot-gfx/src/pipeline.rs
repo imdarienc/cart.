@@ -16,6 +16,8 @@ const FULL: [f32; 4] = [0.0, 0.0, OUT_W as f32, OUT_H as f32];
 pub struct GamePass {
     prog: gl::types::GLuint,
     game: [gl::types::GLuint; 2],
+    size: (u32, u32),
+    u_src: gl::types::GLint,
     at: usize,
     held: usize,
     blend: FrameBlend,
@@ -54,15 +56,11 @@ impl GamePass {
             crate::gl::gray_format(),
             Some(&[255]),
         );
-        let (u_rect, u_bright, u_uv, u_mode, u_paper_size, u_pic, u_fbo);
+        let (u_rect, u_bright, u_uv, u_mode, u_paper_size, u_pic, u_fbo, u_src);
         unsafe {
             gl::UseProgram(prog);
             gl::Uniform1i(crate::gl::uniform_location(prog, "u_game"), 0);
-            gl::Uniform2f(
-                crate::gl::uniform_location(prog, "u_src"),
-                SRC_W as f32,
-                SRC_H as f32,
-            );
+            u_src = crate::gl::uniform_location(prog, "u_src");
             gl::Uniform2f(
                 crate::gl::uniform_location(prog, "u_target"),
                 OUT_W as f32,
@@ -80,6 +78,8 @@ impl GamePass {
         Ok(GamePass {
             prog,
             game,
+            size: (SRC_W, SRC_H),
+            u_src,
             at: 0,
             held: 0,
             blend: FrameBlend::Off,
@@ -201,10 +201,32 @@ impl GamePass {
         self.src = rect;
     }
 
-    pub fn upload(&mut self, xrgb8888: &[u8], quad: &Quad) {
-        if xrgb8888.len() < (SRC_W * SRC_H * 4) as usize {
+    fn resize(&mut self, size: (u32, u32)) {
+        if size == self.size {
             return;
         }
+        unsafe { gl::DeleteTextures(2, self.game.as_ptr()) };
+        self.game = [0, 1].map(|_| {
+            crate::gl::texture(
+                size.0,
+                size.1,
+                gl::NEAREST,
+                gl::CLAMP_TO_EDGE,
+                gl::BGRA,
+                None,
+            )
+        });
+        self.size = size;
+        self.held = 0;
+        self.ghost.resize(size);
+    }
+
+    pub fn upload(&mut self, xrgb8888: &[u8], size: (u32, u32), quad: &Quad) {
+        let (w, h) = size;
+        if w == 0 || h == 0 || xrgb8888.len() < (w * h * 4) as usize {
+            return;
+        }
+        self.resize(size);
         let last = self.game[self.at];
         self.at = 1 - self.at;
         let game = self.game[self.at];
@@ -217,8 +239,8 @@ impl GamePass {
                 0,
                 0,
                 0,
-                SRC_W as i32,
-                SRC_H as i32,
+                w as i32,
+                h as i32,
                 gl::BGRA,
                 gl::UNSIGNED_BYTE,
                 xrgb8888.as_ptr() as *const std::ffi::c_void,
@@ -234,7 +256,7 @@ impl GamePass {
     pub fn draw(&self, quad: &Quad) {
         let src = match self.effect {
             ScreenEffect::Grid if self.layout == FULL => {
-                whole_scale_source(self.src, self.fbo_scale)
+                whole_scale_source(self.src, self.size, self.fbo_scale)
             }
             _ => self.src,
         };
@@ -243,15 +265,15 @@ impl GamePass {
             FrameBlend::Off => game,
             FrameBlend::Mix | FrameBlend::Ghosting => self.ghost.texture().unwrap_or(game),
         };
-        self.draw_source(shown, quad, src, self.layout);
+        self.draw_source(shown, self.size, quad, src);
     }
 
-    pub fn draw_still(&self, tex: gl::types::GLuint, quad: &Quad) {
-        self.draw_source(tex, quad, self.src, self.layout);
+    pub fn draw_still(&self, tex: gl::types::GLuint, size: (u32, u32), quad: &Quad) {
+        self.draw_source(tex, size, quad, self.src);
     }
 
-    fn draw_source(&self, tex: gl::types::GLuint, quad: &Quad, src: [f32; 4], layout: [f32; 4]) {
-        let (x, y, w, h) = placed_in(self.frame(), layout);
+    fn draw_source(&self, tex: gl::types::GLuint, size: (u32, u32), quad: &Quad, src: [f32; 4]) {
+        let (x, y, w, h) = placed_in(self.frame(), self.layout);
         let bright = screen_brightness(self.power);
         // The footer covers the bottom of a full-frame picture. Keep the part that sat above
         // it, so opening the scale does not squash the picture into the shorter rect.
@@ -261,6 +283,7 @@ impl GamePass {
         }
         unsafe {
             gl::UseProgram(self.prog);
+            gl::Uniform2f(self.u_src, size.0 as f32, size.1 as f32);
             gl::Uniform4f(self.u_rect, x, y, w, h);
             gl::Uniform4f(self.u_uv, src[0], src[1], src[2], src[3]);
             gl::Uniform1f(self.u_bright, bright);
@@ -290,9 +313,9 @@ fn placed_in(frame: (f32, f32, f32, f32), layout: [f32; 4]) -> (f32, f32, f32, f
     (lx + x * sx, ly + y * sy, w * sx, h * sy)
 }
 
-fn whole_scale_source(src: [f32; 4], fbo: [f32; 2]) -> [f32; 4] {
-    let (x, w) = whole_scale(src[0], src[2], SRC_W as f32, OUT_W as f32 * fbo[0]);
-    let (y, h) = whole_scale(src[1], src[3], SRC_H as f32, OUT_H as f32 * fbo[1]);
+fn whole_scale_source(src: [f32; 4], size: (u32, u32), fbo: [f32; 2]) -> [f32; 4] {
+    let (x, w) = whole_scale(src[0], src[2], size.0 as f32, OUT_W as f32 * fbo[0]);
+    let (y, h) = whole_scale(src[1], src[3], size.1 as f32, OUT_H as f32 * fbo[1]);
     [x, y, w, h]
 }
 

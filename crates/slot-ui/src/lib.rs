@@ -72,10 +72,10 @@ pub use board::{
 pub use cart::{
     bare_face, cart_backing, cart_box, cart_face, cart_face_with, cart_interior, cart_shadow,
     clean_label, folder_gb_shell, gb_cart_shadow, gb_shell_of, hand_reveal, is_clear, label_colour,
-    label_panel, label_size, label_tags, label_text, neutral_shell, seated_box, shelf_shape,
-    shows_interior, text_label, writes_by_hand, CartFace, HandReveal, CART_H, CART_W, GBC_LABEL_H,
-    GBC_LABEL_W, GBC_LABEL_X, GBC_LABEL_Y, GB_CART_H, GB_CART_W, GB_LABEL_H, GB_LABEL_W,
-    GB_LABEL_X, GB_LABEL_Y, LABEL_H, LABEL_W, LABEL_WELL, LABEL_X, LABEL_Y,
+    label_panel, label_size, label_tags, label_text, neutral_shell, pak_label, pak_label_width,
+    seated_box, shelf_shape, shows_interior, text_label, writes_by_hand, CartFace, HandReveal,
+    CART_H, CART_W, GBC_LABEL_H, GBC_LABEL_W, GBC_LABEL_X, GBC_LABEL_Y, GB_CART_H, GB_CART_W,
+    GB_LABEL_H, GB_LABEL_W, GB_LABEL_X, GB_LABEL_Y, LABEL_H, LABEL_W, LABEL_WELL, LABEL_X, LABEL_Y,
 };
 #[cfg(feature = "nds")]
 pub use cart::{DS_LABEL_H, DS_LABEL_W, DS_LABEL_X, DS_LABEL_Y};
@@ -118,7 +118,8 @@ pub use plate::{
     HINT_EDGE, HINT_GAP, HINT_H, TITLE_H, TITLE_LINE_H, TITLE_W,
 };
 pub use polaroids::{
-    draw_album_chrome, photo_face, AlbumChrome, PhotoFace, Polaroids, DOT, LEGEND, PHOTO_H, PHOTO_W,
+    draw_album_chrome, photo_face, photo_face_own, AlbumChrome, PhotoFace, Polaroids, DOT, LEGEND,
+    PHOTO_H, PHOTO_W,
 };
 pub use power_menu::{menu_detail_face, menu_face, PowerChoice, MENU_PAD};
 pub use quick_menu::{
@@ -145,7 +146,7 @@ pub use shot_viewer::{
     grid_cell, grid_rows_shown, thumbnail, ShotMode, ShotViewer, GRID_COLS, GRID_GAP, MAX_ZOOM,
     PAN_KEY, PAN_TAP, SHOT_HINTS,
 };
-pub use silhouette::{gb_silhouette, silhouette, GbShell};
+pub use silhouette::{gb_silhouette, silhouette, wide_cart, GbShell};
 pub use slot_chrome::{
     band_y, draw_empty_slot, draw_plugged_slot, draw_slot_back, draw_slot_front, draw_slot_title,
     ease, edge, housing, opening, recess, seated_rect, slot_name_y, SlotChrome, ALERT_PX, LIP_H,

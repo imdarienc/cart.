@@ -160,6 +160,7 @@ pub struct Sprites {
     prog: gl::types::GLuint,
     white: gl::types::GLuint,
     textures: Vec<gl::types::GLuint>,
+    sizes: Vec<(u32, u32)>,
     u_rect: gl::types::GLint,
     u_colour: gl::types::GLint,
     u_turn: gl::types::GLint,
@@ -201,6 +202,7 @@ impl Sprites {
             prog,
             white,
             textures: Vec::new(),
+            sizes: Vec::new(),
             u_rect,
             u_colour,
             u_turn,
@@ -240,6 +242,7 @@ impl Sprites {
     fn push(&mut self, w: u32, h: u32, rgba: &[u8], filter: gl::types::GLenum) -> TexId {
         let tex = crate::gl::texture(w, h, filter, gl::CLAMP_TO_EDGE, gl::RGBA, Some(rgba));
         self.textures.push(tex);
+        self.sizes.push((w, h));
         TexId(self.textures.len() - 1)
     }
 
@@ -250,6 +253,7 @@ impl Sprites {
         if rgba.len() < (w * h * 4) as usize {
             return;
         }
+        self.sizes[id.0] = (w, h);
         unsafe {
             gl::BindTexture(gl::TEXTURE_2D, *tex);
             gl::PixelStorei(gl::UNPACK_ALIGNMENT, 1);
@@ -267,8 +271,8 @@ impl Sprites {
         }
     }
 
-    pub fn source(&self, id: TexId) -> Option<gl::types::GLuint> {
-        self.textures.get(id.0).copied()
+    pub fn source(&self, id: TexId) -> Option<(gl::types::GLuint, (u32, u32))> {
+        Some((*self.textures.get(id.0)?, *self.sizes.get(id.0)?))
     }
 
     pub fn draw(&self, items: &[Draw], quad: &Quad) {

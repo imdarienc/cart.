@@ -102,6 +102,9 @@ pub fn shell_for(cart: &Cart) -> Shell {
         Platform::Gba | Platform::Gbav => gba_shell_for(&gba_code(cart)),
         #[cfg(feature = "nds")]
         Platform::Nds => gba_shell_for(""),
+        Platform::Nes | Platform::Snes | Platform::Genesis | Platform::GameGear => {
+            added_shell_for(cart)
+        }
         Platform::Gb | Platform::Gbc => gb_shell_for(&cart.rom),
     }
 }
@@ -117,8 +120,35 @@ pub fn indexed_shell(cart: &Cart) -> Option<Shell> {
         },
         #[cfg(feature = "nds")]
         Platform::Nds => None,
+        Platform::Nes | Platform::Snes | Platform::Genesis | Platform::GameGear => {
+            Some(added_shell_for(cart))
+        }
         Platform::Gb | Platform::Gbc => slot_store::header_index::peek_gb_header(&cart.rom)
             .map(|h| gb_shell_from(h.as_ref(), &cart.rom)),
+    }
+}
+
+const NES_SHELL: Shell = shell([0x96, 0x95, 0x91], Finish::Solid);
+const NES_GOLD: Shell = shell([0xc4, 0x9a, 0x3a], Finish::Solid);
+const SNES_SHELL: Shell = shell([0xb0, 0xaf, 0xb8], Finish::Solid);
+const GENESIS_SHELL: Shell = shell([0x2a, 0x2a, 0x2e], Finish::Solid);
+const GAME_GEAR_SHELL: Shell = shell([0x32, 0x32, 0x38], Finish::Solid);
+
+/// The plastic the added systems' carts came in: grey, light grey and black, and gold for the two
+/// NES Zeldas.
+fn added_shell_for(cart: &Cart) -> Shell {
+    match cart.platform {
+        Platform::Nes => {
+            let name = cart.stem.to_lowercase();
+            match name.starts_with("legend of zelda") || name.starts_with("zelda ii") {
+                true => NES_GOLD,
+                false => NES_SHELL,
+            }
+        }
+        Platform::Snes => SNES_SHELL,
+        Platform::Genesis => GENESIS_SHELL,
+        Platform::GameGear => GAME_GEAR_SHELL,
+        _ => DEFAULT_SHELL,
     }
 }
 

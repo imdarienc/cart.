@@ -1,6 +1,6 @@
 use crate::draw::{Draw, Sprites, TexId};
 use crate::grade::{blue_light_gain, contrast_boost, dim_gain, saturation_boost};
-use crate::pipeline::GamePass;
+use crate::pipeline::{GamePass, SRC_H, SRC_W};
 use crate::quad::Quad;
 use crate::shaders::{BLIT_FRAG, BLIT_VERT};
 use crate::surface::{blit_rect, GfxError, Surface, OUT_H, OUT_W};
@@ -97,7 +97,11 @@ impl Compositor {
     }
 
     pub fn upload_game(&mut self, xrgb8888: &[u8]) {
-        self.game.upload(xrgb8888, &self.quad);
+        self.upload_game_sized(xrgb8888, SRC_W, SRC_H);
+    }
+
+    pub fn upload_game_sized(&mut self, xrgb8888: &[u8], w: u32, h: u32) {
+        self.game.upload(xrgb8888, (w, h), &self.quad);
     }
 
     pub fn draw_game(&mut self) {
@@ -117,8 +121,8 @@ impl Compositor {
                 }
                 Draw::Shot { tex } => {
                     self.sprites.draw(&items[from..i], &self.quad);
-                    if let Some(tex) = self.sprites.source(tex) {
-                        self.game.draw_still(tex, &self.quad);
+                    if let Some((tex, size)) = self.sprites.source(tex) {
+                        self.game.draw_still(tex, size, &self.quad);
                         self.draw_overlay();
                     }
                 }
@@ -205,14 +209,14 @@ impl Compositor {
         if let Some(tex) = overlay
             .full
             .filter(|_| !self.overlay_full_drawn)
-            .and_then(|(id, _, _)| self.sprites.source(id))
+            .and_then(|(id, _, _)| Some(self.sprites.source(id)?.0))
         {
             self.overlay_pass.draw_full(tex, self.size, &self.quad);
             self.overlay_full_drawn = true;
         }
         if let Some((tex, w, h)) = overlay
             .tile
-            .and_then(|(id, w, h)| Some((self.sprites.source(id)?, w, h)))
+            .and_then(|(id, w, h)| Some((self.sprites.source(id)?.0, w, h)))
         {
             let [x, y, pw, ph] = self.game.picture_out();
             let [sx, sy] = self.game.fbo_scale();

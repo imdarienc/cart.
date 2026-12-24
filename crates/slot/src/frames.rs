@@ -2,14 +2,22 @@ use std::ops::Deref;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use slot_retro::{GBA_H, GBA_W};
+
 pub struct Frames {
     inner: Mutex<Inner>,
     size: usize,
     taken: AtomicU64,
 }
 
+struct Ready {
+    buf: Vec<u8>,
+    size: (u32, u32),
+    cut: u64,
+}
+
 struct Inner {
-    ready: Option<(Vec<u8>, u64)>,
+    ready: Option<Ready>,
     spare: Vec<Vec<u8>>,
     allocated: usize,
 }
@@ -39,18 +47,23 @@ impl Frames {
     }
 
     pub fn publish(&self, buf: Vec<u8>, cut: u64) {
+        self.publish_sized(buf, (GBA_W, GBA_H), cut);
+    }
+
+    pub fn publish_sized(&self, buf: Vec<u8>, size: (u32, u32), cut: u64) {
         let mut i = self.lock();
-        if let Some((dropped, _)) = i.ready.replace((buf, cut)) {
-            i.spare.push(dropped);
+        if let Some(dropped) = i.ready.replace(Ready { buf, size, cut }) {
+            i.spare.push(dropped.buf);
         }
     }
 
     pub fn latest(self: &Arc<Self>) -> Option<FrameRef> {
-        let (buf, cut) = self.lock().ready.take()?;
+        let Ready { buf, size, cut } = self.lock().ready.take()?;
         self.taken.fetch_add(1, Ordering::Relaxed);
         Some(FrameRef {
             frames: self.clone(),
             buf,
+            size,
             cut,
         })
     }
@@ -79,10 +92,15 @@ impl Frames {
 pub struct FrameRef {
     frames: Arc<Frames>,
     buf: Vec<u8>,
+    size: (u32, u32),
     cut: u64,
 }
 
 impl FrameRef {
+    pub fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
     pub fn cut(&self) -> u64 {
         self.cut
     }

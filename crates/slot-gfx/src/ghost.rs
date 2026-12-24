@@ -38,6 +38,7 @@ pub(crate) struct Ghost {
     fbo: [gl::types::GLuint; 2],
     shown: usize,
     primed: bool,
+    size: (u32, u32),
 }
 
 impl Ghost {
@@ -79,7 +80,29 @@ impl Ghost {
             fbo,
             shown: 0,
             primed: false,
+            size: (SRC_W, SRC_H),
         })
+    }
+
+    pub fn resize(&mut self, size: (u32, u32)) {
+        self.size = size;
+        self.primed = false;
+        for tex in self.tex {
+            unsafe {
+                gl::BindTexture(gl::TEXTURE_2D, tex);
+                gl::TexImage2D(
+                    gl::TEXTURE_2D,
+                    0,
+                    crate::gl::internal_format(gl::RGBA),
+                    size.0 as i32,
+                    size.1 as i32,
+                    0,
+                    gl::RGBA,
+                    gl::UNSIGNED_BYTE,
+                    std::ptr::null(),
+                );
+            }
+        }
     }
 
     pub fn reset(&mut self) {
@@ -109,7 +132,7 @@ impl Ghost {
             gl::GetIntegerv(gl::FRAMEBUFFER_BINDING, &mut fb);
             gl::GetIntegerv(gl::VIEWPORT, view.as_mut_ptr());
             gl::BindFramebuffer(gl::FRAMEBUFFER, self.fbo[next]);
-            gl::Viewport(0, 0, SRC_W as i32, SRC_H as i32);
+            gl::Viewport(0, 0, self.size.0 as i32, self.size.1 as i32);
             gl::UseProgram(self.prog);
             gl::Uniform2f(self.u_keep, keep[0], keep[1]);
             gl::ActiveTexture(gl::TEXTURE1);

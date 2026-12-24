@@ -3,12 +3,17 @@ use std::sync::OnceLock;
 use slot_gfx::OUT_W;
 
 use crate::art::decode_png_bytes;
+use crate::silhouette::GbShell;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum Mould {
     Gba,
     Notched,
     Rounded,
+    Nes,
+    Snes,
+    Genesis,
+    GameGear,
     #[cfg(feature = "nds")]
     Ds,
 }
@@ -39,6 +44,11 @@ pub const STICKER_H: u32 = 228;
 const GBA_CART_PNG: &[u8] = include_bytes!("../../../assets/gba_cart.png");
 const GB_CART_PNG: &[u8] = include_bytes!("../../../assets/gb_cart.png");
 const GBC_CART_PNG: &[u8] = include_bytes!("../../../assets/gbc_cart.png");
+// Drawn by tools/added_carts/draw.py.
+const NES_CART_PNG: &[u8] = include_bytes!("../../../assets/nes_cart.png");
+const SNES_CART_PNG: &[u8] = include_bytes!("../../../assets/snes_cart.png");
+const GENESIS_CART_PNG: &[u8] = include_bytes!("../../../assets/genesis_cart.png");
+const GG_CART_PNG: &[u8] = include_bytes!("../../../assets/gg_cart.png");
 const GBA_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gba_interior.png");
 const GB_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gb_interior.png");
 const GBC_INTERIOR_PNG: &[u8] = include_bytes!("../../../assets/gbc_interior.png");
@@ -140,6 +150,21 @@ pub fn gb_cart() -> &'static [u8] {
 pub fn gbc_cart() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();
     load(GBC_CART_PNG, GB_CART_W, GB_CART_H, &P)
+}
+
+/// The template of a pak: its alpha is the cart's outline.
+pub fn pak_cart(shell: GbShell) -> &'static [u8] {
+    static ADDED: [OnceLock<Vec<u8>>; 4] = [const { OnceLock::new() }; 4];
+    let (png, slot) = match shell {
+        GbShell::Notched => return gb_cart(),
+        GbShell::Rounded => return gbc_cart(),
+        GbShell::Nes => (NES_CART_PNG, &ADDED[0]),
+        GbShell::Snes => (SNES_CART_PNG, &ADDED[1]),
+        GbShell::Genesis => (GENESIS_CART_PNG, &ADDED[2]),
+        GbShell::GameGear => (GG_CART_PNG, &ADDED[3]),
+    };
+    let (w, h) = shell.size();
+    load(png, w, h, slot)
 }
 
 /// The inside of a GBA cart, from `assets/gba_interior.png`. Same size as the cart and
@@ -370,6 +395,10 @@ pub fn sticker() -> &'static [u8] {
 const GBA_SHELL_PNG: &[u8] = include_bytes!("../../../assets/gba_neutral.png");
 const GB_SHELL_PNG: &[u8] = include_bytes!("../../../assets/gb_neutral.png");
 const GBC_SHELL_PNG: &[u8] = include_bytes!("../../../assets/gbc_neutral.png");
+const NES_SHELL_PNG: &[u8] = include_bytes!("../../../assets/nes_neutral.png");
+const SNES_SHELL_PNG: &[u8] = include_bytes!("../../../assets/snes_neutral.png");
+const GENESIS_SHELL_PNG: &[u8] = include_bytes!("../../../assets/genesis_neutral.png");
+const GG_SHELL_PNG: &[u8] = include_bytes!("../../../assets/gg_neutral.png");
 const GBA_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/gba_clear.png");
 const GB_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/gb_neutral.png");
 const GBC_CLEAR_PNG: &[u8] = include_bytes!("../../../assets/gbc_clear.png");
@@ -515,6 +544,7 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
     static GBA_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static GB_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
     static GBC_CLEAR: OnceLock<Vec<u8>> = OnceLock::new();
+    static ADDED: [OnceLock<Vec<u8>>; 4] = [const { OnceLock::new() }; 4];
     let (bytes, w, h, slot) = match (mould, clear) {
         (Mould::Gba, false) => (GBA_SHELL_PNG, GBA_CART_W, GBA_CART_H, &GBA),
         (Mould::Notched, false) => (GB_SHELL_PNG, GB_CART_W, GB_CART_H, &GB),
@@ -522,6 +552,11 @@ pub fn shell_asset(mould: Mould, clear: bool) -> &'static [u8] {
         (Mould::Gba, true) => (GBA_CLEAR_PNG, GBA_CART_W, GBA_CART_H, &GBA_CLEAR),
         (Mould::Notched, true) => (GB_CLEAR_PNG, GB_CART_W, GB_CART_H, &GB_CLEAR),
         (Mould::Rounded, true) => (GBC_CLEAR_PNG, GB_CART_W, GB_CART_H, &GBC_CLEAR),
+        // A clear one is the same shell at 80%, as the Game Boy's is.
+        (Mould::Nes, _) => (NES_SHELL_PNG, GB_CART_W, GB_CART_H, &ADDED[0]),
+        (Mould::Snes, _) => (SNES_SHELL_PNG, GBA_CART_W, GBA_CART_H, &ADDED[1]),
+        (Mould::Genesis, _) => (GENESIS_SHELL_PNG, GBA_CART_W, GBA_CART_H, &ADDED[2]),
+        (Mould::GameGear, _) => (GG_SHELL_PNG, GB_CART_W, GB_CART_H, &ADDED[3]),
         #[cfg(feature = "nds")]
         (Mould::Ds, _) => return ds_cart(),
     };
