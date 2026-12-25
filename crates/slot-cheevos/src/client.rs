@@ -50,15 +50,8 @@ extern "C" {
         memory_size: *const usize,
     ) -> usize;
     fn cv_read(cv: *const Raw, address: u32, buffer: *mut u8, size: u32) -> u32;
-    fn cv_load(
-        cv: *mut Raw,
-        user: *const c_char,
-        token: *const c_char,
-        console: u32,
-        path: *const c_char,
-        rom: *const u8,
-        size: usize,
-    );
+    fn cv_load(cv: *mut Raw, user: *const c_char, token: *const c_char, hash: *const c_char);
+    fn cv_hash(hash: *mut c_char, console: u32, rom: *const u8, size: usize) -> c_int;
     fn cv_respond(
         callback: *mut c_void,
         data: *mut c_void,
@@ -213,23 +206,14 @@ impl Client {
         unsafe { cv_read(self.raw, address, out.as_mut_ptr(), out.len() as u32) as usize }
     }
 
-    pub fn load(&mut self, user: &str, token: &str, console: u32, path: &str, rom: &[u8]) {
-        let (Ok(user), Ok(token), Ok(path)) =
-            (CString::new(user), CString::new(token), CString::new(path))
+    /// Signs in and fetches the achievements of the game with this hash.
+    pub fn load(&mut self, user: &str, token: &str, hash: &str) {
+        let (Ok(user), Ok(token), Ok(hash)) =
+            (CString::new(user), CString::new(token), CString::new(hash))
         else {
             return;
         };
-        unsafe {
-            cv_load(
-                self.raw,
-                user.as_ptr(),
-                token.as_ptr(),
-                console,
-                path.as_ptr(),
-                rom.as_ptr(),
-                rom.len(),
-            )
-        }
+        unsafe { cv_load(self.raw, user.as_ptr(), token.as_ptr(), hash.as_ptr()) }
     }
 
     pub fn take_requests(&mut self) -> Vec<Request> {
@@ -310,6 +294,21 @@ impl Drop for Client {
             drop(Box::from_raw(self.inbox));
         }
     }
+}
+
+/// The name the site knows a game by, made from the game itself.
+pub fn hash(console: u32, rom: &[u8]) -> Option<String> {
+    let mut out = [0u8; 33];
+    let found = unsafe {
+        cv_hash(
+            out.as_mut_ptr() as *mut c_char,
+            console,
+            rom.as_ptr(),
+            rom.len(),
+        )
+    };
+    let text = CStr::from_bytes_until_nul(&out).ok()?.to_str().ok()?;
+    (found != 0).then(|| text.to_string())
 }
 
 /// What to post to sign in with a password.

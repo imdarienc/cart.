@@ -11,7 +11,7 @@ impl Client {
     pub unsafe fn map(&mut self, _console: u32, _memory: &CoreMemory) -> usize {
         match *self {}
     }
-    pub fn load(&mut self, _user: &str, _token: &str, _console: u32, _path: &str, _rom: &[u8]) {}
+    pub fn load(&mut self, _user: &str, _token: &str, _hash: &str) {}
     pub fn take_requests(&mut self) -> Vec<Request> {
         match *self {}
     }
@@ -38,6 +38,10 @@ impl Client {
     pub fn achievements(&mut self) -> Vec<Achievement> {
         match *self {}
     }
+}
+
+pub fn hash(_console: u32, _rom: &[u8]) -> Option<String> {
+    None
 }
 
 pub fn login_post(_user: &str, _password: &str) -> Option<String> {

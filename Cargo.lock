@@ -2296,6 +2296,7 @@ dependencies = [
  "rustls",
  "serde_json",
  "sha2",
+ "slot-cheevos",
  "slot-gfx",
  "slot-input",
  "slot-power",

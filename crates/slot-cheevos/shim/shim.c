@@ -3,6 +3,7 @@
 #include "rc_api_user.h"
 #include "rc_client.h"
 #include "rc_consoles.h"
+#include "rc_hash.h"
 #include "src/libretro/rc_libretro.h"
 
 #include <stdlib.h>
@@ -123,11 +124,15 @@ uint32_t cv_read(const cv_t* cv, uint32_t address, uint8_t* buffer, uint32_t siz
   return rc_libretro_memory_read(&cv->regions, address, buffer, size);
 }
 
-void cv_load(cv_t* cv, const char* user, const char* token, uint32_t console, const char* path,
-             const uint8_t* rom, size_t size) {
+/* The name the site knows a game by. hash holds 33 bytes. */
+int cv_hash(char* hash, uint32_t console, const uint8_t* rom, size_t size) {
+  return rc_hash_generate_from_buffer(hash, console, rom, size);
+}
+
+void cv_load(cv_t* cv, const char* user, const char* token, const char* hash) {
   if (!rc_client_get_user_info(cv->client))
     rc_client_begin_login_with_token(cv->client, user, token, on_login, NULL);
-  rc_client_begin_identify_and_load_game(cv->client, console, path, rom, size, on_load, NULL);
+  rc_client_begin_load_game(cv->client, hash, on_load, NULL);
 }
 
 void cv_respond(void* callback, void* callback_data, int status, const char* body, size_t size) {

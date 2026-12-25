@@ -44,4 +44,4 @@ mod client;
 #[path = "none.rs"]
 mod client;
 
-pub use client::{award_post, login_post, Client};
+pub use client::{award_post, hash, login_post, Client};
