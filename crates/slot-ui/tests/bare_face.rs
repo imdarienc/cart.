@@ -16,6 +16,7 @@ fn gba(finish: ShellFinish) -> Cart {
         }),
         title: "PROBE".into(),
         tags: Vec::new(),
+        marks: Default::default(),
     }
 }
 

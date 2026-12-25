@@ -16,6 +16,7 @@ fn app_playing(stem: &str) -> App {
         shell: None,
         title: stem.to_uppercase(),
         tags: Vec::new(),
+        marks: Default::default(),
     }]);
     a.apply(Action::Insert);
     a.on_core_ready();

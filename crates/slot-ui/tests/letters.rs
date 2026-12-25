@@ -60,6 +60,7 @@ fn shelf_of(names: &[&str]) -> Shelf {
                 shell: None,
                 title: n.to_uppercase(),
                 tags: Vec::new(),
+                marks: Default::default(),
             })
             .collect(),
     )

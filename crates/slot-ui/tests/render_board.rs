@@ -16,6 +16,7 @@ fn render_board() {
         shell: None,
         title: "POKEMON EMER".into(),
         tags: Vec::new(),
+        marks: Default::default(),
     });
     let f = std::fs::File::create(&out).unwrap();
     let mut e = png::Encoder::new(std::io::BufWriter::new(f), face.w, face.h);

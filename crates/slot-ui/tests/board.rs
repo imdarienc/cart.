@@ -17,6 +17,7 @@ fn cart(stem: &str, code: &str) -> Cart {
         shell: None,
         title: stem.to_uppercase(),
         tags: Vec::new(),
+        marks: Default::default(),
     }
 }
 

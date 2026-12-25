@@ -607,6 +607,7 @@ fn shelled(colour: [u8; 3], finish: slot_store::ShellFinish) -> Cart {
             finish,
         }),
         tags: Vec::new(),
+        marks: Default::default(),
     }
 }
 
@@ -635,6 +636,8 @@ pub struct App {
     shelf_at: usize,
     orphaned: Vec<TexId>,
     play_held: Option<Millis>,
+    /// When B went down on the shelf. Held, it sticks or peels the gold sticker.
+    b_held: Option<Millis>,
     held_dir: Option<(Btn, Millis, usize)>,
     refusal: Option<Refusal>,
     refused_from: Option<f32>,
@@ -1161,6 +1164,7 @@ impl App {
             shelf_at,
             orphaned: Vec::new(),
             play_held: None,
+            b_held: None,
             held_dir: None,
             refusal: None,
             refused_from: None,
@@ -2878,6 +2882,10 @@ impl App {
             QuickRow::GbShader => Some(shader_value(self.state.shader_gb)),
             QuickRow::GbcShader => Some(shader_value(self.state.shader_gbc)),
             QuickRow::GameTitles => Some(QuickValue::flag(self.state.game_titles)),
+            QuickRow::BootlegCarts => Some(QuickValue::flag(self.state.bootleg_carts)),
+            QuickRow::GoldStickers => Some(QuickValue::flag(self.state.gold_stickers)),
+            QuickRow::WearTear => Some(QuickValue::flag(self.state.wear_tear)),
+            QuickRow::BlowCart => Some(QuickValue::flag(self.state.blow_cart)),
             QuickRow::Recents => Some(if self.state.show_recents {
                 QuickValue::Show
             } else {
@@ -2977,7 +2985,8 @@ impl App {
             | QuickRow::Controls
             | QuickRow::ControlsShelf
             | QuickRow::ControlsCollections
-            | QuickRow::ControlsInGame => None,
+            | QuickRow::ControlsInGame
+            | QuickRow::Extras => None,
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt => None,
         }
@@ -4087,13 +4096,14 @@ impl App {
 
     fn description(&self, row: QuickRow) -> Option<(TexId, u32, u32)> {
         let faces = self.quick_menu_faces.as_ref()?;
-        if row.shortcut().is_some() || row.carousel_action().is_some() {
-            Some(faces.descriptions[1])
+        let at = if row.shortcut().is_some() || row.carousel_action().is_some() {
+            1
         } else if row.binds() {
-            Some(faces.descriptions[0])
+            0
         } else {
-            None
-        }
+            2 + QuickRow::EXTRAS.iter().position(|r| *r == row)?
+        };
+        faces.descriptions.get(at).copied()
     }
 
     pub fn carousel(&self) -> CarouselKeys {
@@ -4839,6 +4849,11 @@ impl App {
                 }
                 Action::QuickMenu => self.open_quick_menu(),
                 Action::GbaDown(Btn::A) => self.play_held = Some(now),
+                Action::GbaDown(Btn::B) => self.b_held = Some(now),
+                Action::GbaUp(Btn::B) => {
+                    // Still set here means B was tapped, not held.
+                    self.b_held = None;
+                }
                 Action::GbaUp(Btn::A) => {
                     if self.play_held.take().is_some() && !self.unwrap_seated() {
                         self.insert(false);
@@ -5191,6 +5206,7 @@ impl App {
             | QuickRow::ScreenGb
             | QuickRow::Shortcuts
             | QuickRow::General
+            | QuickRow::Extras
             | QuickRow::Network
             | QuickRow::Romm
             | QuickRow::Wifi
@@ -5215,6 +5231,10 @@ impl App {
             | QuickRow::Theme
             | QuickRow::Recents
             | QuickRow::GameTitles
+            | QuickRow::BootlegCarts
+            | QuickRow::GoldStickers
+            | QuickRow::WearTear
+            | QuickRow::BlowCart
             | QuickRow::ShelfMode
             | QuickRow::Wallpaper
             | QuickRow::WallpaperTint
@@ -5363,6 +5383,10 @@ impl App {
             }
             QuickRow::Theme => s.appearance = s.appearance.toggle(),
             QuickRow::GameTitles => s.game_titles = !s.game_titles,
+            QuickRow::BootlegCarts => s.bootleg_carts = !s.bootleg_carts,
+            QuickRow::GoldStickers => s.gold_stickers = !s.gold_stickers,
+            QuickRow::WearTear => s.wear_tear = !s.wear_tear,
+            QuickRow::BlowCart => s.blow_cart = !s.blow_cart,
             QuickRow::WallpaperTint => s.wallpaper_tint = s.wallpaper_tint.step(right),
             QuickRow::ScreenGeneral
             | QuickRow::Brightness
@@ -5431,6 +5455,7 @@ impl App {
             | QuickRow::ControlsShelf
             | QuickRow::ControlsCollections
             | QuickRow::ControlsInGame
+            | QuickRow::Extras
             | QuickRow::FetchArt
             | QuickRow::Network
             | QuickRow::Wifi

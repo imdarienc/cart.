@@ -22,6 +22,7 @@ fn cart() -> Cart {
         shell: None,
         title: "POKEMON EMER".into(),
         tags: Vec::new(),
+        marks: Default::default(),
     }
 }
 
@@ -36,6 +37,7 @@ fn pak() -> Cart {
         shell: None,
         title: "TETRIS".into(),
         tags: Vec::new(),
+        marks: Default::default(),
     }
 }
 

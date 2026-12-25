@@ -56,6 +56,7 @@ pub fn example_faces() -> [CartFace; 2] {
         code: String::new(),
         shell: None,
         tags: Vec::new(),
+        marks: Default::default(),
     };
     let (w, h) = label_size(&cart);
     [EXAMPLE_REAL, EXAMPLE_LOGO].map(|png| cart_face_with(&cart, cover_bytes(png, w, h)))
