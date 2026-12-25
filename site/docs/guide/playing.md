@@ -6,6 +6,14 @@ Tap <kbd>A</kbd> on a cart to insert it. If you've played it before, you pick up
 
 Hold <kbd>A</kbd> to start the game fresh. The game will launch without autoloading your save state.
 
+## Locking on to Sonic & Knuckles
+
+If Sonic 2 or Sonic 3 is on the card too, tap <kbd>A</kbd> on Sonic & Knuckles and its lid opens. <kbd>Left</kbd> and <kbd>Right</kbd> change the cart above it, or take it away to play Sonic & Knuckles by itself. <kbd>A</kbd> pushes the two together and starts the combined game. <kbd>B</kbd> backs out.
+
+- cart joins your own Sonic & Knuckles and Sonic 3 files. The in-game save is Sonic 3's, as on the real carts.
+- Sonic 2 also needs `sk2chip.bin` in `BIOS/`. That is the 256 KB chip inside the real Sonic & Knuckles cart that only wakes up for Sonic 2, and dumps of the cart leave it out. A dump of the whole 3.25 MB "Sonic 2 & Knuckles" in `Games/GENESIS` works instead.
+- The pair has save states of its own.
+
 ## Ejecting
 
 Hold <kbd>MENU</kbd> to eject the cart and go back to the shelf. 

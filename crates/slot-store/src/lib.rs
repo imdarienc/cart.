@@ -17,6 +17,7 @@ mod gba;
 mod guides;
 pub mod header_index;
 pub mod ini;
+mod lock_on;
 #[cfg(feature = "nds")]
 mod nds_header;
 pub mod overlay;
@@ -50,6 +51,7 @@ pub use guides::{
     decode_guide, find_guide, read_guide, read_guide_spot, write_guide_spot, GuideSpot, GUIDES_DIR,
     GUIDE_SPOTS_FILE,
 };
+pub use lock_on::{lock_ons, takes_lock_on, LockOn, Top, CHIP_FILE};
 #[cfg(feature = "nds")]
 pub use nds_header::{read_banner, NdsBanner};
 pub use overlay::{overlay_entries, OverlayEntry, OverlayPart};

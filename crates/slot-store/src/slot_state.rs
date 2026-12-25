@@ -212,6 +212,8 @@ impl Stretch {
 pub struct SlotState {
     pub cart: Option<String>,
     pub cart_platform: Option<Platform>,
+    /// The game last stacked on Sonic & Knuckles, or none if it was last played by itself.
+    pub lock_on: Option<String>,
     pub brightness: u8,
     pub blue_light: u8,
     pub dim: u8,
@@ -379,6 +381,7 @@ impl Default for SlotState {
         SlotState {
             cart: None,
             cart_platform: None,
+            lock_on: None,
             brightness: 5,
             blue_light: 0,
             dim: 0,
@@ -509,6 +512,9 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     if s.wifi_off {
         text.push_str("wifi_off=1\n");
     }
+    if let Some(stem) = &s.lock_on {
+        text.push_str(&format!("lock_on={stem}\n"));
+    }
     text.push_str(&format!("gb_core={}\n", s.gb_core.as_str()));
     #[cfg(feature = "nds")]
     text.push_str(&format!(
@@ -535,6 +541,7 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
 fn parse(text: &str) -> Option<SlotState> {
     let mut cart = None;
     let mut cart_platform = None;
+    let mut lock_on = None;
     let mut brightness = None;
     let mut blue_light = None;
     let mut dim = None;
@@ -577,6 +584,7 @@ fn parse(text: &str) -> Option<SlotState> {
         };
         match key {
             "cart" => cart = Some(value.to_string()),
+            "lock_on" => lock_on = Some(value.to_string()).filter(|v| !v.is_empty()),
             "cart_platform" => cart_platform = platform_value(value),
             "brightness" => brightness = Some(level(value, BRIGHTNESS_MAX)?),
             "blue_light" => blue_light = Some(level(value, BLUE_LIGHT_MAX)?),
@@ -622,6 +630,7 @@ fn parse(text: &str) -> Option<SlotState> {
     Some(SlotState {
         cart: (!cart.is_empty()).then_some(cart),
         cart_platform,
+        lock_on,
         brightness: brightness?,
         blue_light: blue_light.unwrap_or(0),
         dim: dim.unwrap_or(fallback.dim),

@@ -10,6 +10,31 @@ pub fn cover_bytes(bytes: &[u8], w: u32, h: u32) -> Option<Vec<u8>> {
     cover_rgba(&src, sw, sh, w, h)
 }
 
+/// A picture on a cart's label. One that is a strip, like Sonic & Knuckles' own label, would lose most
+/// of itself covering the label, so it goes across the middle whole, on the middling colour of its long edges.
+pub fn label(path: &Path, w: u32, h: u32) -> Option<Vec<u8>> {
+    let (src, sw, sh) = decode(path)?;
+    if sh == 0 || (sw * h) as f32 / ((sh * w) as f32) < STRIP {
+        return cover_rgba(&src, sw, sh, w, h);
+    }
+    let long = sw as usize * 4;
+    let ground: [u8; 4] = std::array::from_fn(|c| {
+        let edges = src[..long].iter().chain(&src[src.len() - long..]);
+        let mut of: Vec<u8> = edges.skip(c).step_by(4).copied().collect();
+        of.sort_unstable();
+        of[of.len() / 2]
+    });
+    let band = (w * sh / sw).max(1);
+    let strip = cover_rgba(&src, sw, sh, w, band)?;
+    let mut out = ground.repeat((w * h) as usize);
+    let at = ((h - band) / 2 * w * 4) as usize;
+    out[at..at + strip.len()].copy_from_slice(&strip);
+    Some(out)
+}
+
+/// How many times wider than the label a picture is before it is a strip.
+const STRIP: f32 = 3.0;
+
 pub(crate) fn cover_rgba(src: &[u8], sw: u32, sh: u32, w: u32, h: u32) -> Option<Vec<u8>> {
     cover_from(src, sw, sh, w, h, 0.5)
 }
@@ -227,5 +252,34 @@ fn unpremultiply(rgba: &mut [u8]) {
         for c in &mut px[..3] {
             *c = ((*c as u32 * 255 + a as u32 / 2) / a as u32).min(255) as u8;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_strip_goes_across_the_label_whole_on_the_colour_of_its_edges() {
+        let (w, h) = (600u32, 90u32);
+        let mut rgba = [20, 20, 20, 255].repeat((w * h) as usize);
+        for y in 30..60 {
+            for (x, c) in [(1, 0), (w - 2, 2)] {
+                rgba[((y * w + x) * 4 + c) as usize] = 255;
+            }
+        }
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("strip.png");
+        let mut png = png::Encoder::new(std::fs::File::create(&path).unwrap(), w, h);
+        png.set_color(png::ColorType::Rgba);
+        let mut out = png.write_header().unwrap();
+        out.write_image_data(&rgba).unwrap();
+        out.finish().unwrap();
+
+        let label = label(&path, 300, 200).unwrap();
+        let at = |x: u32, y: u32| &label[((y * 300 + x) * 4) as usize..][..4];
+        assert_eq!(at(150, 0), [20, 20, 20, 255]);
+        assert!(at(0, 100)[0] > 100, "the left end was cut off");
+        assert!(at(299, 100)[2] > 100, "the right end was cut off");
     }
 }
