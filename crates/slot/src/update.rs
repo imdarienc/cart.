@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 
 pub const STAGING: &str = "System.new";
 pub const MANIFEST: &str = ".manifest";
-const REQUIRED: [&str; 8] = [
+const REQUIRED: [&str; 12] = [
     "slot",
     "launch_frontend.sh",
     "mgba_libretro.so",
@@ -18,6 +18,10 @@ const REQUIRED: [&str; 8] = [
     "fceumm_libretro.so",
     "snes9x_libretro.so",
     "genesis_plus_gx_libretro.so",
+    "nestopia_libretro.so",
+    "supafaust_libretro.so",
+    "picodrive_libretro.so",
+    "gearsystem_libretro.so",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,10 +99,13 @@ pub fn parse_release(json: &str, device: Device) -> Result<Release, UpdateFail> 
         Device::RgDsPlus => &channel["rgdsplus"],
     };
     let zip = asset["zip"].as_str().ok_or(UpdateFail::Bad)?;
-    if zip != format!("slot-v{version}-{}.zip", device.zip_suffix()) {
+    if zip != format!("cart-{version}-{}.zip", device.zip_suffix()) {
         return Err(UpdateFail::Bad);
     }
-    let size = asset["size"].as_u64().ok_or(UpdateFail::Bad)?;
+    let size = asset["size"]
+        .as_u64()
+        .filter(|size| *size <= ZIP_LIMIT)
+        .ok_or(UpdateFail::Bad)?;
     let sha256 = asset["sha256"]
         .as_str()
         .and_then(hex32)
@@ -302,9 +309,16 @@ impl<R: Read> Read for Stoppable<R> {
     }
 }
 
+/// The zip is held in memory until its checksum has been compared.
+const ZIP_LIMIT: u64 = 256 * 1024 * 1024;
+
 pub const WIFI_CONF: &str = "Config/wifi.conf";
-pub const LATEST: &str = "https://slot-cfw.fyi/versions.json";
-const RELEASES: &str = "https://github.com/slot-cfw/slot/releases/download";
+/// The newest release's own description of itself, which the release workflow publishes beside the zip.
+pub const LATEST: &str =
+    "https://github.com/imdarienc/cart./releases/latest/download/versions.json";
+/// Slot's list, read for BaseOS alone. Its Slot releases would replace cart.
+pub const BASEOS_LATEST: &str = "https://slot-cfw.fyi/versions.json";
+const RELEASES: &str = "https://github.com/imdarienc/cart./releases/download";
 const BASEOS_RELEASES: &str = "https://github.com/pvaibhav/BaseOS/releases/download";
 
 #[derive(Debug, Clone, Copy)]
@@ -359,41 +373,29 @@ pub fn check_with(
     if clock_is_wrong(now_unix) {
         return UpdateEvent::Failed(UpdateFail::Clock);
     }
-    let body = match fetch(LATEST).and_then(|b| String::from_utf8(b).map_err(|_| UpdateFail::Bad)) {
-        Ok(body) => body,
-        Err(e) => return UpdateEvent::Failed(e),
-    };
     let device = Device::of_target(running.baseos.map_or("", |(target, _)| target));
-    let slot = match parse_release(&body, device) {
-        Ok(r) => Release {
+    let cart = fetch(LATEST)
+        .and_then(|b| String::from_utf8(b).map_err(|_| UpdateFail::Bad))
+        .and_then(|body| parse_release(&body, device))
+        .map(|r| Release {
             running: running.slot.to_string(),
             ..r
-        },
-        Err(e) => return UpdateEvent::Failed(e),
-    };
-    let baseos = running
-        .baseos
-        .and_then(|(target, version)| parse_baseos(&body, target, version));
-    let offers: Vec<Release> = std::iter::once(slot)
+        });
+    // Either list can be out of reach without hiding what the other one has.
+    let baseos = running.baseos.and_then(|(target, version)| {
+        let body = String::from_utf8(fetch(BASEOS_LATEST).ok()?).ok()?;
+        parse_baseos(&body, target, version)
+    });
+    let offers: Vec<Release> = cart
+        .iter()
+        .cloned()
         .chain(baseos)
         .filter(|r| newer(&r.version, &r.running))
         .collect();
-    match offers.is_empty() {
-        true => UpdateEvent::UpToDate,
-        false => UpdateEvent::Available(offers),
-    }
-}
-
-/// Cart is a fork: the published `versions.json` offers upstream slot, and installing that would
-/// replace Cart with it. Only BaseOS updates are passed on.
-pub fn without_upstream(event: UpdateEvent) -> UpdateEvent {
-    let UpdateEvent::Available(mut offers) = event else {
-        return event;
-    };
-    offers.retain(|r| r.kind != Kind::Slot);
-    match offers.is_empty() {
-        true => UpdateEvent::UpToDate,
-        false => UpdateEvent::Available(offers),
+    match (offers.is_empty(), cart) {
+        (false, _) => UpdateEvent::Available(offers),
+        (true, Ok(_)) => UpdateEvent::UpToDate,
+        (true, Err(e)) => UpdateEvent::Failed(e),
     }
 }
 
@@ -678,14 +680,14 @@ fn run(root: &Path, job: &UpdateJob, ticket: &Ticket, tx: &Sender<UpdateEvent>) 
         UpdateJob::Check => {
             let target = crate::baseos::var("BASEOS_TARGET");
             let version = crate::baseos::var("BASEOS_VERSION");
-            without_upstream(check_with(
+            check_with(
                 now_unix(),
                 &mut |url| fetch(url, API_TIMEOUT, &mut |_| {}),
                 Running {
                     slot: crate::build_info::Build::current().version,
                     baseos: target.as_deref().zip(version.as_deref()),
                 },
-            ))
+            )
         }
         UpdateJob::Install(release) => {
             let mut report = |got| {
@@ -695,8 +697,20 @@ fn run(root: &Path, job: &UpdateJob, ticket: &Ticket, tx: &Sender<UpdateEvent>) 
                 Kind::Slot => install_with(
                     root,
                     &mut |url| {
-                        fetch_until(url, DOWNLOAD_TIMEOUT, ticket, &mut report)
-                            .and_then(|bytes| committed(ticket, bytes))
+                        // In pieces, since the whole zip can take longer than one request may.
+                        let mut bytes = Vec::new();
+                        fetch_ranged(
+                            &mut |from, to| {
+                                open_range(url, from, to).map(|r| {
+                                    Box::new(Stoppable::new(r, ticket.clone())) as Box<dyn Read>
+                                })
+                            },
+                            release.size,
+                            RANGE_BYTES,
+                            &mut bytes,
+                            &mut report,
+                        )
+                        .and_then(|_| committed(ticket, bytes))
                     },
                     release,
                 ),
@@ -764,20 +778,6 @@ fn committed<T>(ticket: &Ticket, value: T) -> Result<T, UpdateFail> {
         true => Ok(value),
         false => Err(UpdateFail::Download),
     }
-}
-
-fn fetch_until(
-    url: &str,
-    timeout: Duration,
-    ticket: &Ticket,
-    report: &mut dyn FnMut(u64),
-) -> Result<Vec<u8>, UpdateFail> {
-    let body = open(url, timeout, DOWNLOAD_LIMIT)?;
-    read_counted(
-        &mut Stoppable::new(body, ticket.clone()),
-        DOWNLOAD_LIMIT,
-        report,
-    )
 }
 
 pub(crate) fn fetch(

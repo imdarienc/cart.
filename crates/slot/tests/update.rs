@@ -2,14 +2,14 @@ use std::io::{Cursor, Read, Write};
 
 use slot::update::{
     check_with, clean_baseos, clock_is_wrong, install_baseos_with, install_with, newer,
-    parse_baseos, parse_release, read_counted, stage, verify, wifi_conf, will_apply,
-    without_upstream, Device, Kind, Release, Running, Stoppable, Ticket, UpdateEvent, UpdateFail,
+    parse_baseos, parse_release, read_counted, stage, verify, wifi_conf, will_apply, Device, Kind,
+    Release, Running, Stoppable, Ticket, UpdateEvent, UpdateFail, BASEOS_LATEST, LATEST,
 };
 
 const DIGEST: &str = "e78b2771abbc41a07774fe870e08d3d870c1a06c6db42a1d799626190156aba5";
 
 fn release_json(tag: &str, zip: &str, sha256: &str) -> String {
-    let version = tag.trim_start_matches('v');
+    let version = tag.trim_start_matches("cart-");
     format!(
         r#"{{
   "stable": {{
@@ -119,16 +119,44 @@ fn a_check_offers_only_what_is_newer() {
     );
 }
 
+/// Slot's list names a Slot newer than any cart, and only its BaseOS is ever offered.
 #[test]
 fn cart_never_offers_upstream_slot() {
+    let upstream = both_json().replace("1.11.0", "9.9.9");
+    let mut fetch = |url: &str| match url {
+        LATEST => Ok(v1_11().into_bytes()),
+        BASEOS_LATEST => Ok(upstream.clone().into_bytes()),
+        other => panic!("asked {other}"),
+    };
+    let running = |slot| Running {
+        slot,
+        baseos: Some(("rgsp", "1.3.0")),
+    };
     assert_eq!(
-        kinds(without_upstream(check_both(both_json(), "1.10.0", "1.3.0"))),
+        kinds(check_with(u64::MAX / 2, &mut fetch, running("1.11.0"))),
         [Kind::BaseOs]
     );
-    assert_eq!(
-        without_upstream(check_both(both_json(), "1.10.0", "1.5.2")),
-        UpdateEvent::UpToDate
-    );
+    let UpdateEvent::Available(offers) = check_with(u64::MAX / 2, &mut fetch, running("1.10.0"))
+    else {
+        panic!("no offer");
+    };
+    assert_eq!(offers[0].version, "1.11.0");
+    assert!(offers[0].url.contains("/imdarienc/cart./"));
+}
+
+#[test]
+fn one_list_out_of_reach_does_not_hide_the_other() {
+    let check = |gone: &'static str, slot| {
+        let mut fetch = |url: &str| match url == gone {
+            true => Err(UpdateFail::Offline),
+            false => Ok(both_json().into_bytes()),
+        };
+        let baseos = Some(("rgsp", "1.3.0"));
+        check_with(u64::MAX / 2, &mut fetch, Running { slot, baseos })
+    };
+    assert_eq!(kinds(check(LATEST, "1.10.0")), [Kind::BaseOs]);
+    assert_eq!(kinds(check(BASEOS_LATEST, "1.10.0")), [Kind::Slot]);
+    assert_eq!(check(BASEOS_LATEST, "1.11.0"), UpdateEvent::UpToDate);
 }
 
 #[test]
@@ -147,7 +175,7 @@ fn no_baseos_target_means_no_baseos_offer() {
 }
 
 fn v1_11() -> String {
-    release_json("v1.11.0", "slot-v1.11.0-h700.zip", DIGEST)
+    release_json("cart-1.11.0", "cart-1.11.0-h700.zip", DIGEST)
 }
 
 fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
@@ -162,14 +190,18 @@ fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
 
 fn release_zip(extra: &[(&str, &[u8])]) -> Vec<u8> {
     let mut entries: Vec<(&str, &[u8])> = vec![
-        ("slot-v1.12.0/System/slot", b"bin"),
-        ("slot-v1.12.0/System/launch_frontend.sh", b"sh"),
-        ("slot-v1.12.0/System/mgba_libretro.so", b"mgba"),
-        ("slot-v1.12.0/System/gpsp_libretro.so", b"gpsp"),
-        ("slot-v1.12.0/System/gambatte_libretro.so", b"gambatte"),
-        ("slot-v1.12.0/System/fceumm_libretro.so", b"fceumm"),
-        ("slot-v1.12.0/System/snes9x_libretro.so", b"snes9x"),
-        ("slot-v1.12.0/System/genesis_plus_gx_libretro.so", b"gpgx"),
+        ("cart-1.12.0/System/slot", b"bin"),
+        ("cart-1.12.0/System/launch_frontend.sh", b"sh"),
+        ("cart-1.12.0/System/mgba_libretro.so", b"mgba"),
+        ("cart-1.12.0/System/gpsp_libretro.so", b"gpsp"),
+        ("cart-1.12.0/System/gambatte_libretro.so", b"gambatte"),
+        ("cart-1.12.0/System/fceumm_libretro.so", b"fceumm"),
+        ("cart-1.12.0/System/snes9x_libretro.so", b"snes9x"),
+        ("cart-1.12.0/System/genesis_plus_gx_libretro.so", b"gpgx"),
+        ("cart-1.12.0/System/nestopia_libretro.so", b"nestopia"),
+        ("cart-1.12.0/System/supafaust_libretro.so", b"supafaust"),
+        ("cart-1.12.0/System/picodrive_libretro.so", b"picodrive"),
+        ("cart-1.12.0/System/gearsystem_libretro.so", b"gearsystem"),
     ];
     entries.extend_from_slice(extra);
     zip_of(&entries)
@@ -181,7 +213,7 @@ fn parse_release_reads_the_version_url_and_digest() {
     assert_eq!(r.version, "1.11.0");
     assert_eq!(
         r.url,
-        "https://github.com/slot-cfw/slot/releases/download/v1.11.0/slot-v1.11.0-h700.zip"
+        "https://github.com/imdarienc/cart./releases/download/cart-1.11.0/cart-1.11.0-h700.zip"
     );
     assert_eq!(r.size, 6919551);
     assert_eq!(&r.sha256[..2], &[0xe7, 0x8b]);
@@ -189,7 +221,7 @@ fn parse_release_reads_the_version_url_and_digest() {
 
 #[test]
 fn parse_release_refuses_a_release_without_the_h700_zip() {
-    let json = release_json("v1.11.0", "slot-v1.11.0-other.zip", DIGEST);
+    let json = release_json("cart-1.11.0", "cart-1.11.0-other.zip", DIGEST);
     assert_eq!(parse_release(&json, Device::H700), Err(UpdateFail::Bad));
 }
 
@@ -203,7 +235,7 @@ fn parse_release_refuses_a_manifest_without_stable() {
 
 #[test]
 fn parse_release_refuses_a_release_with_a_short_digest() {
-    let json = release_json("v1.11.0", "slot-v1.11.0-h700.zip", "e78b27");
+    let json = release_json("cart-1.11.0", "cart-1.11.0-h700.zip", "e78b27");
     assert_eq!(parse_release(&json, Device::H700), Err(UpdateFail::Bad));
 }
 
@@ -241,8 +273,8 @@ fn verify_rejects_one_flipped_byte() {
 fn stage_unpacks_only_system_and_writes_the_manifest_last() {
     let d = tempfile::tempdir().unwrap();
     let zip = release_zip(&[
-        ("slot-v1.12.0/System/bezels/640x480.png", b"png"),
-        ("slot-v1.12.0/Games/GBA/x.gba", b"rom"),
+        ("cart-1.12.0/System/bezels/640x480.png", b"png"),
+        ("cart-1.12.0/Games/GBA/x.gba", b"rom"),
     ]);
     stage(d.path(), &zip).unwrap();
     let new = d.path().join("System.new");
@@ -264,12 +296,16 @@ fn stage_unpacks_only_system_and_writes_the_manifest_last() {
             "bezels/640x480.png",
             "fceumm_libretro.so",
             "gambatte_libretro.so",
+            "gearsystem_libretro.so",
             "genesis_plus_gx_libretro.so",
             "gpsp_libretro.so",
             "launch_frontend.sh",
             "mgba_libretro.so",
+            "nestopia_libretro.so",
+            "picodrive_libretro.so",
             "slot",
-            "snes9x_libretro.so"
+            "snes9x_libretro.so",
+            "supafaust_libretro.so"
         ]
     );
 }
@@ -287,9 +323,9 @@ fn stage_replaces_an_old_staging_folder() {
 fn stage_refuses_a_zip_missing_a_core() {
     let d = tempfile::tempdir().unwrap();
     let zip = zip_of(&[
-        ("slot-v1.12.0/System/slot", b"bin"),
-        ("slot-v1.12.0/System/launch_frontend.sh", b"sh"),
-        ("slot-v1.12.0/System/mgba_libretro.so", b"mgba"),
+        ("cart-1.12.0/System/slot", b"bin"),
+        ("cart-1.12.0/System/launch_frontend.sh", b"sh"),
+        ("cart-1.12.0/System/mgba_libretro.so", b"mgba"),
     ]);
     assert_eq!(stage(d.path(), &zip), Err(UpdateFail::Bad));
     assert!(!d.path().join("System.new").exists());
@@ -299,10 +335,10 @@ fn stage_refuses_a_zip_missing_a_core() {
 fn ota_bundle_carries_gambatte() {
     let d = tempfile::tempdir().unwrap();
     let zip = zip_of(&[
-        ("slot-v1.12.0/System/slot", b"bin"),
-        ("slot-v1.12.0/System/launch_frontend.sh", b"sh"),
-        ("slot-v1.12.0/System/mgba_libretro.so", b"mgba"),
-        ("slot-v1.12.0/System/gpsp_libretro.so", b"gpsp"),
+        ("cart-1.12.0/System/slot", b"bin"),
+        ("cart-1.12.0/System/launch_frontend.sh", b"sh"),
+        ("cart-1.12.0/System/mgba_libretro.so", b"mgba"),
+        ("cart-1.12.0/System/gpsp_libretro.so", b"gpsp"),
     ]);
     assert_eq!(stage(d.path(), &zip), Err(UpdateFail::Bad));
     stage(d.path(), &release_zip(&[])).unwrap();
@@ -315,7 +351,7 @@ fn an_entry_outside_system_is_never_written() {
     let top = tempfile::tempdir().unwrap();
     let root = top.path().join("card");
     std::fs::create_dir_all(&root).unwrap();
-    let zip = release_zip(&[("slot-v1.12.0/System/../../escape", b"x")]);
+    let zip = release_zip(&[("cart-1.12.0/System/../../escape", b"x")]);
     assert_eq!(stage(&root, &zip), Err(UpdateFail::Bad));
     assert!(!root.join("escape").exists());
     assert!(!top.path().join("escape").exists());
@@ -715,12 +751,12 @@ fn both_zips() -> String {
         r#"{{
   "stable": {{
     "version": "1.11.0",
-    "tag": "v1.11.0",
-    "zip": "slot-v1.11.0-h700.zip",
+    "tag": "cart-1.11.0",
+    "zip": "cart-1.11.0-h700.zip",
     "size": 6919551,
     "sha256": "{DIGEST}",
     "rgdsplus": {{
-      "zip": "slot-v1.11.0-rgdsplus.zip",
+      "zip": "cart-1.11.0-rgdsplus.zip",
       "size": 8000000,
       "sha256": "{DS_DIGEST}"
     }}
@@ -735,7 +771,7 @@ fn parse_release_gives_the_ds_plus_its_own_zip() {
     assert_eq!(r.version, "1.11.0");
     assert_eq!(
         r.url,
-        "https://github.com/slot-cfw/slot/releases/download/v1.11.0/slot-v1.11.0-rgdsplus.zip"
+        "https://github.com/imdarienc/cart./releases/download/cart-1.11.0/cart-1.11.0-rgdsplus.zip"
     );
     assert_eq!(r.size, 8000000);
     assert_eq!(&r.sha256[..2], &[0xaa, 0x8b]);
@@ -745,7 +781,7 @@ fn parse_release_gives_the_ds_plus_its_own_zip() {
 fn parse_release_keeps_the_h700_zip_for_the_sps() {
     let r = parse_release(&both_zips(), Device::H700).unwrap();
     assert!(
-        r.url.ends_with("/v1.11.0/slot-v1.11.0-h700.zip"),
+        r.url.ends_with("/cart-1.11.0/cart-1.11.0-h700.zip"),
         "{}",
         r.url
     );
@@ -762,7 +798,7 @@ fn a_ds_plus_refuses_a_manifest_without_its_zip() {
 
 #[test]
 fn a_ds_plus_refuses_a_zip_named_for_another_device() {
-    let json = both_zips().replace("slot-v1.11.0-rgdsplus.zip", "slot-v1.11.0-h700.zip");
+    let json = both_zips().replace("cart-1.11.0-rgdsplus.zip", "cart-1.11.0-h700.zip");
     assert_eq!(parse_release(&json, Device::RgDsPlus), Err(UpdateFail::Bad));
 }
 
@@ -789,16 +825,16 @@ fn a_check_on_the_ds_plus_offers_the_ds_plus_zip() {
         panic!("no offer: {event:?}");
     };
     assert!(
-        offers[0].url.ends_with("slot-v1.11.0-rgdsplus.zip"),
+        offers[0].url.ends_with("cart-1.11.0-rgdsplus.zip"),
         "{}",
         offers[0].url
     );
 }
 
 fn entry(tag: &str) -> String {
-    let version = tag.trim_start_matches('v');
+    let version = tag.trim_start_matches("cart-");
     format!(
-        r#"{{"version": "{version}", "tag": "{tag}", "zip": "slot-{tag}-h700.zip", "size": 1, "sha256": "{DIGEST}"}}"#
+        r#"{{"version": "{version}", "tag": "{tag}", "zip": "{tag}-h700.zip", "size": 1, "sha256": "{DIGEST}"}}"#
     )
 }
 
@@ -806,8 +842,8 @@ fn entry(tag: &str) -> String {
 fn a_3_by_2_build_follows_the_current_channel_past_the_frozen_stable_one() {
     let json = format!(
         r#"{{"stable": {}, "current": {}}}"#,
-        entry("v1.16.1"),
-        entry("v1.18.0")
+        entry("cart-1.16.1"),
+        entry("cart-1.18.0")
     );
     assert_eq!(
         parse_release(&json, Device::H700).unwrap().version,
@@ -817,7 +853,7 @@ fn a_3_by_2_build_follows_the_current_channel_past_the_frozen_stable_one() {
 
 #[test]
 fn without_a_current_channel_the_stable_one_is_read() {
-    let json = format!(r#"{{"stable": {}}}"#, entry("v1.16.1"));
+    let json = format!(r#"{{"stable": {}}}"#, entry("cart-1.16.1"));
     assert_eq!(
         parse_release(&json, Device::H700).unwrap().version,
         "1.16.1"

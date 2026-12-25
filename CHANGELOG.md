@@ -1,8 +1,8 @@
 # Changelog
 
-cart is a fork of [slot](https://github.com/slot-cfw/slot). It starts from slot 1.16.1, and the versions below are slot's own.
+cart is a fork of [slot](https://github.com/slot-cfw/slot). It starts from slot 1.16.1, and the versions below 1.0.0 of cart are slot's own.
 
-## cart.
+## [1.0.0](https://github.com/imdarienc/cart./releases/tag/cart-1.0.0)
 
 - NES, Super Nintendo, Genesis and Game Gear shelves, each with its own folder in `Games/`.
 - Two emulators for each added system. START opens the cartridge and moves the chip, as on Game Boy games. In-game saves work in both.
@@ -19,6 +19,7 @@ cart is a fork of [slot](https://github.com/slot-cfw/slot). It starts from slot 
 - Blow on Carts, off by default: now and then an NES cart won't start until you blow on it.
 - Lock-on: A on Sonic & Knuckles opens its lid when Sonic 2 or Sonic 3 is on the card. Pick one, push it in, and the combined game starts. Sonic 2 also needs `BIOS/sk2chip.bin`.
 - A cartridge label that is a wide strip, like the one on Sonic & Knuckles, shows whole.
+- Tools → Check for Updates finds new versions of cart and installs them over Wi-Fi.
 - The name is cart. everywhere: the boot logo, the web page (now at `cart.local`), the settings and the release zip.
 
 ## [1.16.1](https://github.com/slot-cfw/slot/releases/tag/v1.16.1)

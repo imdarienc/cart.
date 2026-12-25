@@ -1,39 +1,63 @@
 name: release
 
+# Builds the zip for the card. Run by hand: with no version it only leaves the zip on the run's page, and
+# with one, such as 1.2.0, it also publishes the release that the device's update button looks for.
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, such as 1.2.0. Empty builds the zip and publishes nothing
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
   checked:
-    name: tag made by task tag
+    name: version to publish
     runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.name.outputs.name }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: Refuse a tag whose commit did not pass task tag
-        if: github.ref_type == 'tag'
+      - name: Refuse a version that is not newer, or that the changelog does not have
+        id: name
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
         run: |
           set -eu
-          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
-          if ! git cat-file tag "refs/tags/${GITHUB_REF_NAME}" | grep -qx "Checked: ${GITHUB_SHA}"; then
-            echo "::error::${GITHUB_REF_NAME} was not made by task tag, so its checks never ran on ${GITHUB_SHA}"
-            exit 1
+          if [ -z "$VERSION" ]; then
+            echo "name=cart-$(echo "$GITHUB_REF_NAME" | tr / -)" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          refuse() { echo "::error::$1"; exit 1; }
+          echo "$VERSION" | grep -qxE '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)' || refuse "$VERSION is not a version like 1.2.0"
+          [ "$GITHUB_REF" = refs/heads/main ] || refuse "Only main is published"
+          grep -qF "## [$VERSION]" CHANGELOG.md || refuse "CHANGELOG.md has no section for $VERSION"
+          last="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName | ltrimstr("cart-")' | sort -V | tail -1)"
+          if [ -n "$last" ]; then
+            [ "$last" != "$VERSION" ] && [ "$(printf '%s\n%s\n' "$last" "$VERSION" | sort -V | tail -1)" = "$VERSION" ] || refuse "$VERSION is not newer than $last"
+          fi
+          echo "name=cart-$VERSION" >> "$GITHUB_OUTPUT"
 
   build:
     name: card tree
     needs: checked
     runs-on: ubuntu-24.04-arm
     container: rust:1-bullseye
+    env:
+      NAME: ${{ needs.checked.outputs.name }}
+      # Empty leaves the version to the newest cart- tag.
+      SLOT_VERSION: ${{ inputs.version }}
     outputs:
       zip: ${{ steps.package.outputs.zip }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Install zip, cmake, Task and Bun
         run: |
@@ -45,12 +69,12 @@ jobs:
           curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash -s "bun-v1.2.6"
 
       - name: Build the tree
-        run: task dist:device OUT="cart-${GITHUB_REF_NAME}"
+        run: task dist:device OUT="${NAME}"
 
       - name: Check what is about to ship
         run: |
           set -eu
-          out="cart-${GITHUB_REF_NAME}"
+          out="${NAME}"
           file "$out/System/slot" | grep -q aarch64
           file "$out/System/mgba_libretro.so" | grep -q aarch64
           file "$out/System/gpsp_libretro.so" | grep -q aarch64
@@ -86,7 +110,7 @@ jobs:
       - name: Play a free game in each added core, and compare what they need with Slot's own
         run: |
           set -eu
-          system="cart-${GITHUB_REF_NAME}/System"
+          system="${NAME}/System"
           sh tools/core_smoke/run.sh "$system"
           for f in slot mgba_libretro.so gambatte_libretro.so fceumm_libretro.so snes9x_libretro.so genesis_plus_gx_libretro.so nestopia_libretro.so supafaust_libretro.so picodrive_libretro.so gearsystem_libretro.so; do
             echo "$f: $(readelf -V "$system/$f" | grep -oE '(GLIBC|GLIBCXX|CXXABI)_[0-9.]+' | sort -Vu | awk -F_ '{m[$1]=$2} END {for (k in m) printf "%s %s  ", k, m[k]}')"
@@ -96,7 +120,7 @@ jobs:
         id: package
         run: |
           set -eu
-          out="cart-${GITHUB_REF_NAME}"
+          out="${NAME}"
           zip="$out-h700.zip"
           zip -qry "$zip" "$out"
           echo "zip=$zip" >> "$GITHUB_OUTPUT"
@@ -109,12 +133,11 @@ jobs:
 
   publish:
     name: release
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [checked, build]
+    if: inputs.version != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      actions: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -128,19 +151,19 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.checked.outputs.name }}
+          VERSION: ${{ inputs.version }}
           ZIP: ${{ needs.build.outputs.zip }}
         run: |
           set -eu
-          awk -v head="## [${GITHUB_REF_NAME#v}]" '
+          awk -v head="## [$VERSION]" '
             index($0, head) == 1 { found = 1; next }
             found && /^## / { exit }
             found { print }
           ' CHANGELOG.md | sed -e '/./,$!d' > notes.md
           test -s notes.md
-          gh release create "$GITHUB_REF_NAME" "$ZIP" --repo "$GITHUB_REPOSITORY" \
-            --title "$GITHUB_REF_NAME" --notes-file notes.md
-
-      - name: Publish versions.json with the site
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+          jq -n --arg version "$VERSION" --arg tag "$TAG" --arg zip "$ZIP" \
+            --argjson size "$(stat -c %s "$ZIP")" --arg sha256 "$(sha256sum "$ZIP" | cut -d' ' -f1)" \
+            '{stable: {version: $version, tag: $tag, zip: $zip, size: $size, sha256: $sha256}}' | tee versions.json
+          gh release create "$TAG" "$ZIP" versions.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "cart. $VERSION" --notes-file notes.md --latest

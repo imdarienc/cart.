@@ -125,29 +125,6 @@ tasks:
       - cargo clippy --keep-going --workspace --all-targets --features slot/nds -- -D warnings
       - cargo clippy --keep-going -p slot --no-default-features --features device,nds -- -D warnings
 
-  tag:
-    desc: >-
-      Run lint, lint:device, lint:nds, test and test:card on HEAD in a clean worktree, then tag HEAD as VERSION,
-      eg task tag VERSION=v1.15.4. The release workflow refuses a tag this did not make
-    requires:
-      vars: [ VERSION ]
-    vars:
-      SHA:
-        sh: git rev-parse HEAD
-      WT: '{{.ROOT_DIR}}/.worktrees/release-check'
-    preconditions:
-      - sh: '! git rev-parse -q --verify "refs/tags/{{.VERSION}}" >/dev/null'
-        msg: '{{.VERSION}} is already tagged'
-      - sh: '! pgrep -x cargo >/dev/null && ! pgrep -x rustc >/dev/null'
-        msg: Another build is running, wait for it to finish
-    cmds:
-      - git worktree remove --force "{{.WT}}" 2>/dev/null || true
-      - git worktree add --detach "{{.WT}}" {{.SHA}}
-      - ln -s "{{.ROOT_DIR}}/vendor" "{{.WT}}/vendor"
-      - cd "{{.WT}}" && CARGO_TARGET_DIR="{{.ROOT_DIR}}/target-check" task lint lint:device lint:nds test test:card
-      - git worktree remove --force "{{.WT}}"
-      - 'git tag -a "{{.VERSION}}" -m "slot {{.VERSION}}" -m "Checked: {{.SHA}}" {{.SHA}}'
-
   check:
     desc: Everything a CI run would do
     cmds:

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img align="top" src=".github/resources/hero.webp" width="100%" alt="cart. A bespoke, cartridge-centric frontend for the Anbernic RG SP."><br><a href="https://github.com/imdarienc/cart./actions/workflows/release.yml"><img align="top" src=".github/resources/badges/release.svg" width="20.7142%" alt="Download"></a><a href="site/docs/guide/shelf.md"><img align="top" src=".github/resources/badges/guide.svg" width="19.5238%" alt="Guide"></a><a href="#what-does-it-play"><img align="top" src=".github/resources/badges/systems.svg" width="19.5238%" alt="Systems"></a><a href="#how-do-i-install-it"><img align="top" src=".github/resources/badges/install.svg" width="19.5238%" alt="Install"></a><a href="https://github.com/slot-cfw/slot"><img align="top" src=".github/resources/badges/slot.svg" width="20.7142%" alt="Built on slot."></a>
+<img align="top" src=".github/resources/hero.webp" width="100%" alt="cart. A bespoke, cartridge-centric frontend for the Anbernic RG SP."><br><a href="https://github.com/imdarienc/cart./releases/latest"><img align="top" src=".github/resources/badges/release.svg" width="20.7142%" alt="Download"></a><a href="site/docs/guide/shelf.md"><img align="top" src=".github/resources/badges/guide.svg" width="19.5238%" alt="Guide"></a><a href="#what-does-it-play"><img align="top" src=".github/resources/badges/systems.svg" width="19.5238%" alt="Systems"></a><a href="#how-do-i-install-it"><img align="top" src=".github/resources/badges/install.svg" width="19.5238%" alt="Install"></a><a href="https://github.com/slot-cfw/slot"><img align="top" src=".github/resources/badges/slot.svg" width="20.7142%" alt="Built on slot."></a>
 
 </div>
 
@@ -92,10 +92,12 @@ The [shelf guide](site/docs/guide/shelf.md#extras) has the details.
 
 # How do I install it?
 
-1. Open the [release workflow](https://github.com/imdarienc/cart./actions/workflows/release.yml), pick the newest run with a green tick and download the zip under Artifacts. To make a new one, press Run workflow.
+1. Download the zip from the [latest release](https://github.com/imdarienc/cart./releases/latest).
 2. Follow the [installing guide](site/docs/installing.md) with that zip.
 
-On a computer with Docker, `task dist:device` builds the same zip.
+After that, Tools → Check for Updates on the device installs new versions over Wi-Fi.
+
+To publish a version, give it a section in `CHANGELOG.md` and run the [release workflow](https://github.com/imdarienc/cart./actions/workflows/release.yml) with its number. On a computer with Docker, `task dist:device` builds the same zip.
 
 ---
 
