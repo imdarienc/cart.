@@ -17,20 +17,28 @@ fn core(name: &str) -> PathBuf {
         ))
 }
 
-/// The console's working memory after ten seconds of a game.
-fn played(name: &str, game: &Path, console: u32, from: u32, len: usize) -> Option<Vec<u8>> {
+/// The console's working memory after ten seconds of a game, with None for what is still as it was
+/// after the first frame: each emulator fills that in its own way.
+fn played(name: &str, game: &Path, console: u32, from: u32, len: usize) -> Option<Vec<Option<u8>>> {
     let tmp = tempfile::tempdir().unwrap();
     let mut core = LibretroCore::open_with(&core(name), tmp.path(), tmp.path()).ok()?;
     core.load(game).ok()?;
+    let mut client = Client::new(None).unwrap();
+    let mut memory = |core: &LibretroCore| {
+        let found = unsafe { client.map(console, &core.memory()) };
+        let mut out = vec![0; len];
+        let read = client.read(from, &mut out);
+        eprintln!("{name}: {found} bytes mapped, read {read} of {len}");
+        (read == len).then_some(out)
+    };
+    // Some hand it over only once a frame has run.
+    core.run_frame(ButtonMask::default());
+    let before = memory(&core)?;
     for _ in 0..FRAMES {
         core.run_frame(ButtonMask::default());
     }
-    let mut client = Client::new(None).unwrap();
-    let found = unsafe { client.map(console, &core.memory()) };
-    let mut out = vec![0; len];
-    let read = client.read(from, &mut out);
-    eprintln!("{name}: {found} bytes mapped, read {read} of {len}");
-    (read == len).then_some(out)
+    let after = memory(&core)?.into_iter().zip(before);
+    Some(after.map(|(v, was)| (v != was).then_some(v)).collect())
 }
 
 /// A Game Gear program that writes every address's low byte to it, 0xc000 to 0xdfff, and stops.
@@ -90,14 +98,13 @@ fn both_emulators_of_a_system_hand_over_the_same_memory() {
             wrong.push(format!("{game}: no memory from one of {pair:?}"));
             continue;
         };
-        // Memory nothing wrote to is zero in both, and says nothing about the two agreeing.
         // Emulators differ a little in timing, but memory read from the wrong place agrees nowhere.
-        let used = || a.iter().zip(&b).filter(|(a, b)| **a != 0 || **b != 0);
+        let used = || a.iter().zip(&b).filter(|(a, b)| a.is_some() && b.is_some());
         let (same, all) = (used().filter(|(a, b)| a == b).count(), used().count());
-        eprintln!("{game}: {same} of the {all} bytes in use agree");
+        eprintln!("{game}: {same} of the {all} bytes both wrote agree");
         if all == 0 || same * 2 < all {
             wrong.push(format!(
-                "{game}: {same} of the {all} bytes in use agree between {pair:?}"
+                "{game}: {same} of the {all} bytes both wrote agree between {pair:?}"
             ));
         }
     }

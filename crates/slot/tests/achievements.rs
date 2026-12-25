@@ -225,6 +225,13 @@ fn what_is_earned_without_the_site_is_kept_and_sent_later() {
         assert_eq!(card.earned(), [1]);
     }
 
+    // An hour passes before there is a network again.
+    let unsent = card.root().join(UNSENT);
+    let mut waiting: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&unsent).unwrap()).unwrap();
+    let at = waiting[0]["at"].as_i64().unwrap();
+    waiting[0]["at"] = (at - 3600).into();
+    std::fs::write(&unsent, waiting.to_string()).unwrap();
     site.set_down(false);
     let (mut watcher, _news) = card.watch();
     run_until(&mut watcher, &mut core, "the unlock at the site", || {
@@ -232,10 +239,8 @@ fn what_is_earned_without_the_site_is_kept_and_sent_later() {
     });
     wait_for("an empty outbox", || !card.root().join(UNSENT).exists());
     let award = &site.forms("awardachievement")[0];
-    assert!(
-        !field(award, "o").is_empty(),
-        "the site is told how long ago"
-    );
+    let ago: i64 = field(award, "o").parse().unwrap();
+    assert!((3600..3700).contains(&ago), "the site heard {ago} s ago");
 }
 
 #[test]
@@ -326,10 +331,12 @@ fn a_game_on_the_emulators_thread_earns_too() {
     let emu = EmuHandle::spawn(Box::new(core), rom, ring, None, None);
     let (watcher, news) = card.watch();
     emu.watch(watcher);
-    // The game is fetched while the shelf still covers it.
+    // Its cart is still going in, and the core may have no memory to show yet.
     emu.set_speed(Speed::Paused);
-    wait_for("the game", || card.record().is_some());
+    std::thread::sleep(Duration::from_millis(150));
+    assert!(card.record().is_none(), "the game was loaded unseen");
     emu.set_speed(Speed::Normal);
+    wait_for("the game", || card.record().is_some());
     std::thread::sleep(Duration::from_millis(100));
     dial.store(5, Ordering::Relaxed);
     wait_for("the unlock", || news.try_recv().is_ok());

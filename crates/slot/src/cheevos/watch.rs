@@ -42,6 +42,9 @@ pub struct Watcher {
     news: Sender<News>,
     memory: Option<CoreMemory>,
     hash: Option<String>,
+    /// Whether the game has run a frame. Some cores have no memory to show before that, and the
+    /// library drops the achievements it cannot read when the game is loaded.
+    ran: bool,
     unreached: bool,
     retry: Option<Instant>,
     wait: Duration,
@@ -70,6 +73,7 @@ impl Watcher {
             news,
             memory: None,
             hash: None,
+            ran: false,
             unreached: false,
             retry: None,
             wait: RETRY,
@@ -80,12 +84,14 @@ impl Watcher {
     /// Call it after every frame the game runs.
     pub fn frame(&mut self, core: &dyn RetroCore) {
         self.find_memory(core);
+        if !std::mem::replace(&mut self.ran, true) {
+            self.load();
+        }
         self.errands();
         self.client.frame();
     }
 
-    /// Call it while no frame runs. A game can be fetched then too, and the library looks at the
-    /// memory as soon as it is.
+    /// Call it while no frame runs.
     pub fn idle(&mut self, core: &dyn RetroCore) {
         self.find_memory(core);
         self.errands();
@@ -154,7 +160,7 @@ impl Watcher {
     fn load(&mut self) {
         self.retry = None;
         self.unreached = false;
-        if let Some(hash) = &self.hash {
+        if let Some(hash) = self.hash.as_ref().filter(|_| self.ran) {
             self.client
                 .load(&self.account.user, &self.account.token, hash);
         }

@@ -763,6 +763,11 @@ impl Frontend {
                 .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
         });
         self.session.app_mut().set_picking_faces(picking);
+        let blow = [false, true].map(|light| {
+            slot_ui::prompt_legends(footer_ink(light), "Put Back", "Blow")
+                .map(|f| (compositor.create_texture(f.w, f.h, &f.rgba), f.w))
+        });
+        self.session.app_mut().set_blow_faces(blow);
         let heart = slot_ui::heart_face(slot_ui::HEART_SCALE, slot_ui::HEART_INK);
         let id = compositor.create_texture_nearest(heart.w, heart.h, &heart.rgba);
         self.session.app_mut().set_heart_face(id, heart.w, heart.h);

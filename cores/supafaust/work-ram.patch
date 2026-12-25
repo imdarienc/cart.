@@ -1,0 +1,56 @@
+The console's work RAM is given out as well as the save, all 128 KB of it, for cart to read.
+
+--- a/libretro.cpp
++++ b/libretro.cpp
+@@ -792,15 +792,18 @@
+ namespace MDFN_IEN_SNES_FAUST
+ {
+  MDFN_COLD uint8* GetNV(uint32* size);
++ MDFN_COLD uint8* GetWRAM(uint32* size);
+ }
+ 
+ RETRO_API void* retro_get_memory_data(unsigned id)
+ {
+  assert(cgi);
++ uint32 size;
++ if(id == RETRO_MEMORY_SYSTEM_RAM)
++  return MDFN_IEN_SNES_FAUST::GetWRAM(&size);
+  if(/*!cgi->GetNV ||*/ id != RETRO_MEMORY_SAVE_RAM)
+   return nullptr;
+  //
+- uint32 size;
+ 
+  return MDFN_IEN_SNES_FAUST::GetNV(&size); //cgi->GetNV(&size);
+ }
+@@ -808,10 +811,15 @@
+ RETRO_API size_t retro_get_memory_size(unsigned id)
+ {
+  assert(cgi);
++ uint32 size = 0;
++ if(id == RETRO_MEMORY_SYSTEM_RAM)
++ {
++  MDFN_IEN_SNES_FAUST::GetWRAM(&size);
++  return size;
++ }
+  if(/*!cgi->GetNV ||*/ id != RETRO_MEMORY_SAVE_RAM)
+   return 0;
+  //
+- uint32 size = 0;
+ 
+  MDFN_IEN_SNES_FAUST::GetNV(&size); //cgi->GetNV(&size);
+ 
+--- a/mednafen/snes_faust/snes.cpp
++++ b/mednafen/snes_faust/snes.cpp
+@@ -1009,6 +1009,12 @@
+  INPUT_Set(port, type, data);
+ }
+ 
++MDFN_COLD uint8* GetWRAM(uint32* size)
++{
++ *size = sizeof(WRAM);
++ return WRAM;
++}
++
+ MDFN_COLD uint8* GetNV(uint32* size)
+ {
+  *size = CART_GetRAMSize();

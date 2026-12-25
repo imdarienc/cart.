@@ -49,6 +49,9 @@ use slot_store::{
     CarouselKeys, Controls, Device, GameButton, Modifier, ShortcutKeys,
 };
 
+mod extras;
+pub use extras::{Dust, PUFFS, STICKER_HOLD_MS};
+
 pub const RECORDING: &str = "Recording";
 
 fn hide_empty_pages(mut hidden: Vec<QuickRow>) -> Vec<QuickRow> {
@@ -456,6 +459,13 @@ pub enum Phase {
     Apps {
         at: usize,
     },
+    /// An NES cart that will not start until it is blown on.
+    Dusty {
+        cart: String,
+        clean: bool,
+        step: Dust,
+        at: Millis,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -642,6 +652,14 @@ pub struct App {
     play_held: Option<Millis>,
     /// When B went down on the shelf. Held, it sticks or peels the gold sticker.
     b_held: Option<Millis>,
+    plays: slot_store::Plays,
+    /// Seconds played that are not in `plays` yet.
+    unsaved_play: f32,
+    unsaved_plays: bool,
+    /// Whether the next NES cart acts up, where that is already decided.
+    dusty: Option<bool>,
+    dust_since: Millis,
+    blow_faces: Option<[[(TexId, u32); 2]; 2]>,
     held_dir: Option<(Btn, Millis, usize)>,
     refusal: Option<Refusal>,
     refused_from: Option<f32>,
@@ -1171,6 +1189,12 @@ impl App {
             orphaned: Vec::new(),
             play_held: None,
             b_held: None,
+            plays: Default::default(),
+            unsaved_play: 0.0,
+            unsaved_plays: false,
+            dusty: None,
+            dust_since: 0,
+            blow_faces: None,
             held_dir: None,
             refusal: None,
             refused_from: None,
@@ -1360,6 +1384,7 @@ impl App {
         app.restock_favorites();
         app.restock_all_games();
         app.restock_collections();
+        app.read_plays();
         if let Some((at, i)) = app.remembered_seat() {
             app.shelf_at = at;
             app.shelves[at].1.select(i);
@@ -4797,10 +4822,12 @@ impl App {
                 self.leaving = None;
             }
             match action {
-                Action::GbaDown(Btn::Y) if self.edit.is_none() && self.turn.is_none() => {
-                    self.press = Some((Btn::Y, now))
+                _ if self.turn.is_some() => {}
+                Action::GbaDown(Btn::Y) if self.edit.is_none() => self.press = Some((Btn::Y, now)),
+                Action::GbaDown(Btn::B) if self.edit.is_none() && self.state.gold_stickers => {
+                    self.press = Some((Btn::B, now))
                 }
-                Action::GbaUp(Btn::Y) | Action::FavoriteHold => self.press = None,
+                Action::GbaUp(Btn::Y | Btn::B) | Action::FavoriteHold => self.press = None,
                 _ => {}
             }
         }
@@ -4873,11 +4900,11 @@ impl App {
                 }
                 Action::GbaUp(Btn::A) => {
                     if self.play_held.take().is_some() && !self.unwrap_seated() {
-                        self.insert(false);
+                        self.insert_or_blow(false);
                     }
                 }
                 Action::Insert if !self.unwrap_seated() => {
-                    self.insert(false);
+                    self.insert_or_blow(false);
                 }
                 _ => {}
             },
@@ -4939,6 +4966,7 @@ impl App {
             Phase::NetworkPage { .. } => self.network_page_input(action),
             Phase::RommPair => self.pair_input(action),
             Phase::Apps { at } => self.apps_input(at, action),
+            Phase::Dusty { .. } => self.dust_input(action),
             _ => {}
         }
     }
@@ -5494,6 +5522,9 @@ impl App {
             QuickRow::FetchBoxArt => return,
         }
         self.persist();
+        if row.page() == QuickRow::EXTRAS {
+            self.remark();
+        }
     }
 
     pub fn apply_at(&mut self, action: Action, now: Millis) {
@@ -5773,6 +5804,8 @@ impl App {
     pub fn update(&mut self, dt: f32) {
         self.clock += dt as f64 * 1000.0;
         self.take_eject_write(false);
+        self.count_play(dt);
+        self.step_dust();
         if self.name_pending && self.shelf_platform.face.is_some() {
             self.name_pending = false;
             self.shelf_named = Some(self.now());
@@ -5904,11 +5937,12 @@ impl App {
         self.screen = (self.screen + step).clamp(0.0, 1.0);
         let docked = matches!(
             self.phase,
-            Phase::Shelf | Phase::Inserting { .. } | Phase::Ejecting { .. }
+            Phase::Shelf | Phase::Inserting { .. } | Phase::Ejecting { .. } | Phase::Dusty { .. }
         );
         let sliding = matches!(
             self.phase,
             Phase::Inserting { .. }
+                | Phase::Dusty { .. }
                 | Phase::Playing { .. }
                 | Phase::Polaroids { .. }
                 | Phase::Ejecting { .. }
@@ -6071,6 +6105,7 @@ impl App {
         self.romm_tick(self.now());
         self.take_update_events();
         self.play_hold();
+        self.b_hold();
         self.repeat_held_dir();
         self.take_shot_list();
         if self.shot_writer.take_failures() > 0 {
@@ -6390,6 +6425,7 @@ impl App {
                 }
             }
             Phase::Ejecting { t, .. } => 1.0 - (t / EJECT_S).clamp(0.0, 1.0),
+            Phase::Dusty { .. } => self.dust_seat(),
             _ => 1.0,
         }
     }
@@ -6957,6 +6993,7 @@ impl App {
                     slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, lift, out);
                 }
             }
+            Phase::Dusty { .. } => self.draw_dust(out),
             Phase::About => {
                 slot_ui::draw_menu_ground(self.canvas(), self.menu_ground(), out);
                 draw_sticker(self.canvas(), self.sticker_face, out);
@@ -7574,7 +7611,7 @@ impl App {
     }
 
     fn draw_pressing(&self, out: &mut Vec<Draw>) -> bool {
-        let Some((Btn::Y, since)) = self.press else {
+        let Some((Btn::Y | Btn::B, since)) = self.press else {
             return false;
         };
         let t = self.now().saturating_sub(since);
@@ -9118,7 +9155,7 @@ impl App {
             return;
         }
         if self.now().saturating_sub(at) >= PLAY_HOLD_MS && !self.unwrap_seated() {
-            self.insert(true);
+            self.insert_or_blow(true);
         }
     }
 
@@ -9132,6 +9169,7 @@ impl App {
             false => 0.0,
         };
         self.in_game_menu = None;
+        self.note_play();
         let cart = match &mut self.phase {
             Phase::Playing { cart } | Phase::Inserting { cart, .. } => std::mem::take(cart),
             _ => return,
@@ -9139,6 +9177,7 @@ impl App {
         self.end_link();
         self.close_game_menu();
         self.flush_eject(&cart);
+        self.remark();
         self.pending = None;
         self.refusal = None;
         self.refused_from = None;
@@ -9605,6 +9644,13 @@ impl App {
             self.studio_opened = self.now();
             self.studio_marker = None;
             use slot_ui::house_label::LabelTag;
+            // The label is made on a clean cart, and the wear and tape go back on at the shelf.
+            let mut cart = cart;
+            cart.marks = slot_store::Marks {
+                bootlegs: cart.marks.bootlegs
+                    && slot_store::bootleg(&cart) == Some(slot_store::Bootleg::Shell),
+                ..Default::default()
+            };
             let mut studio = crate::studio::Studio::new(cart, wifi);
             studio.marker_below =
                 crate::studio_view::marker_rest(self.canvas().w, &studio.cart).deg != 0.0;
@@ -9736,6 +9782,7 @@ impl App {
                 | Phase::NetworkPage { .. }
                 | Phase::RommPair
                 | Phase::Unwrap { .. }
+                | Phase::Dusty { .. }
         ) && self.seated_cart().is_none()
             && !self.link_active()
             && !self.shutting_down()
@@ -11943,6 +11990,7 @@ impl App {
         let collections = slot_store::read_collections(root);
         self.install_collections(collections);
         self.restock_collections();
+        self.read_plays();
     }
 
     fn adopt_rescan(&mut self, carts: Vec<Cart>) {
@@ -11984,6 +12032,7 @@ impl App {
             self.shelf_at = self.fallback_shelf();
         }
         self.rename_shelf();
+        self.remark();
         self.core_stale = true;
         self.rescanned = true;
     }
@@ -13843,6 +13892,7 @@ impl App {
     fn autosave(&mut self) {
         self.autosave_at = self.now() + AUTOSAVE_MS;
         self.state_writer.flush();
+        self.note_play();
         if let Some(h) = self.pending_save.take() {
             let _ = h.join();
         }
@@ -13894,6 +13944,7 @@ impl App {
     }
 
     pub fn flush_resume(&mut self) {
+        self.note_play();
         self.settle_saves();
         self.autosave_at = self.now() + AUTOSAVE_MS;
         self.resume_at = self.now() + RESUME_MS;

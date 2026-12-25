@@ -117,6 +117,10 @@ pub trait RetroCore: Send {
     fn memory(&self) -> CoreMemory {
         CoreMemory::default()
     }
+    /// The console's own work RAM, as the core keeps it.
+    fn work_ram(&self) -> Option<&[u8]> {
+        None
+    }
     fn av_info(&self) -> AvInfo;
     fn rumble(&self) -> Rumble {
         Rumble::default()

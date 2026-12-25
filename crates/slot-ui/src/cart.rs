@@ -1,10 +1,11 @@
 use slot_store::gb::Class;
 pub use slot_store::{clean_label, label_tags};
-use slot_store::{Cart, Outline, Platform};
+use slot_store::{Bootleg, Cart, Outline, Platform};
 
 use crate::art;
 use crate::bitmaps::{self, Mould};
 use crate::board::{BOARD_H, BOARD_W};
+use crate::history;
 use crate::shell::{shell_for, Finish, Shell};
 use crate::silhouette::{cart_mask, gb_cart_mask, CartKind, GbShell};
 use crate::text;
@@ -416,7 +417,6 @@ fn handwritten(s: &Spec, cart: &Cart) -> Option<CartFace> {
     }
     let (mut face, written) = hand_parts(s, cart)?;
     paste_ink(s, &mut face, written.colour, &written.ink);
-    clip_to_silhouette(s, &mut face);
     Some(face)
 }
 
@@ -459,23 +459,58 @@ pub fn hand_reveal(cart: &Cart, frames: u32) -> Option<HandReveal> {
 
 pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     let s = spec(shape_of(cart));
+    let marks = &cart.marks;
+    if marks.bootlegs {
+        slot_store::read_for_bootleg(cart);
+    }
+    let taped = marks.bootlegs && slot_store::bootleg(cart) == Some(Bootleg::Tape);
+    let printed = art.is_some();
+    let mut face = match art {
+        // The name goes on the tape, so there is nothing to write under it.
+        None if taped => shell_face_of(&s, &shell_for(cart), true),
+        art => front_face(&s, cart, art),
+    };
+    if taped {
+        history::tape(
+            &mut face,
+            s.label,
+            &label_text(cart),
+            marks.deaths,
+            &cart.stem,
+        );
+    }
+    history::wear(
+        &mut face,
+        s.mask,
+        s.label,
+        printed && !taped,
+        marks.wear,
+        &cart.stem,
+    );
+    if marks.beaten {
+        history::stick(&mut face, s.label, taped, &cart.stem);
+    }
+    clip_to_silhouette(&s, &mut face);
+    face
+}
+
+fn front_face(s: &Spec, cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     if art.is_none() {
-        if let Some(face) = handwritten(&s, cart) {
+        if let Some(face) = handwritten(s, cart) {
             return face;
         }
     }
-    let mut face = shell_face(&s, &shell_for(cart));
+    let mut face = shell_face(s, &shell_for(cart));
     let label = match art {
         Some(rgba) => rgba,
         #[cfg(feature = "nds")]
-        None if cart.platform == Platform::Nds => banner_label(&s, cart),
+        None if cart.platform == Platform::Nds => banner_label(s, cart),
         None => {
             let title = label_text(cart);
-            generated_label(&s, &title, label_colour(&title))
+            generated_label(s, &title, label_colour(&title))
         }
     };
-    paste_label(&s, &mut face, &label);
-    clip_to_silhouette(&s, &mut face);
+    paste_label(s, &mut face, &label);
     face
 }
 
