@@ -24,6 +24,8 @@ use slot_ui::{
 use crate::art::jobs::{no_art_jobs, ArtEvent, ArtJob, ArtJobs};
 use crate::art::make::Kind as ArtKind;
 use crate::audio::Sfx;
+use crate::cart_turn::CartTurn;
+use crate::cheevos::record::Record;
 use crate::core_picker::{Chip, CorePicker, Outcome, Press};
 use crate::fetch_art::{
     stage_at, FetchArt, FetchTex, Landed as ArtLanded, Run as ArtRun, Scene as ArtScene, Stage,
@@ -145,6 +147,8 @@ const SLOT_NAME_IN_MS: Millis = 200;
 const SLOT_NAME_HOLD_MS: Millis = 1200;
 const SLOT_NAME_OUT_MS: Millis = 800;
 const SLOT_NAME_ALPHA: f32 = 1.0;
+/// How bright the other carts stay next to one that is turned over.
+const TURN_DIM: f32 = 0.45;
 const CORE_PICKER_DIM: f32 = 0.25 / (1.0 - CORE_PICKER_RECEDE);
 const LINK_TEXT_Y: f32 = 44.0;
 const EDIT_DIM: [f32; 4] = [0.043, 0.043, 0.059, 0.38];
@@ -645,6 +649,8 @@ pub struct App {
     shutdown_faces: Vec<(TexId, u32, u32)>,
     repair_faces: Vec<(TexId, u32, u32)>,
     core_picker: Option<CorePicker>,
+    /// The cart in front, turned over or on its way.
+    turn: Option<CartTurn>,
     edit: Option<crate::editing::Edit>,
     picking_faces: Option<[[(TexId, u32); 8]; 2]>,
     heading_face: Option<(TexId, u32, u32)>,
@@ -1172,6 +1178,7 @@ impl App {
             shutdown_faces: Vec::new(),
             repair_faces: Vec::new(),
             core_picker: None,
+            turn: None,
             edit: None,
             picking_faces: None,
             heading_face: None,
@@ -1539,6 +1546,7 @@ impl App {
         matches!(btn, Btn::Up | Btn::Down)
             && matches!(self.phase, Phase::Shelf)
             && self.core_picker.is_none()
+            && self.turn.is_none()
             && self.studio.is_none()
             && self.keyboard.is_none()
             && self.game_menu.is_none()
@@ -1562,7 +1570,7 @@ impl App {
         match self.phase {
             Phase::SetClock { .. } => true,
             Phase::QuickMenu { .. } => vertical,
-            Phase::Shelf => vertical && self.core_picker.is_none(),
+            Phase::Shelf => vertical && self.core_picker.is_none() && self.turn.is_none(),
             Phase::Polaroids { .. } if self.guide.is_some() => true,
             Phase::Polaroids { .. } => match self.shot_viewer.as_ref().map(ShotViewer::mode) {
                 Some(ShotMode::Grid) => true,
@@ -3602,6 +3610,9 @@ impl App {
     }
 
     pub fn slot_text(&self) -> Option<String> {
+        if let Some(turn) = &self.turn {
+            return Some(turn.caption());
+        }
         match &self.slot_title {
             Some(title) => Some(title.clone()),
             None => self.shelf_platform_name().map(str::to_string),
@@ -3923,6 +3934,7 @@ impl App {
             || self.shutting_down();
         let shelf = matches!(self.phase, Phase::Shelf)
             && self.core_picker.is_none()
+            && self.turn.is_none()
             && !self.repair_prompt
             && self.reset_prompt.is_none()
             && self.studio.is_none()
@@ -4785,13 +4797,16 @@ impl App {
                 self.leaving = None;
             }
             match action {
-                Action::GbaDown(Btn::Y) if self.edit.is_none() => self.press = Some((Btn::Y, now)),
+                Action::GbaDown(Btn::Y) if self.edit.is_none() && self.turn.is_none() => {
+                    self.press = Some((Btn::Y, now))
+                }
                 Action::GbaUp(Btn::Y) | Action::FavoriteHold => self.press = None,
                 _ => {}
             }
         }
         match self.phase {
             Phase::Shelf => match action {
+                _ if self.turn.is_some() => self.turn_input(action),
                 Action::SelectHold if self.core_picker.is_none() && self.studio.is_none() => {
                     if self.edit.is_none() {
                         let mut edit = crate::editing::Edit::selecting();
@@ -4852,7 +4867,9 @@ impl App {
                 Action::GbaDown(Btn::B) => self.b_held = Some(now),
                 Action::GbaUp(Btn::B) => {
                     // Still set here means B was tapped, not held.
-                    self.b_held = None;
+                    if self.b_held.take().is_some() {
+                        self.turn_over();
+                    }
                 }
                 Action::GbaUp(Btn::A) => {
                     if self.play_held.take().is_some() && !self.unwrap_seated() {
@@ -5790,6 +5807,7 @@ impl App {
             self.shelf_mut().release_hold();
             self.press = None;
         }
+        self.settle_turn();
         if let Phase::Unwrap { stem } = &self.phase {
             if self.unwrap_scene.is_none_or(|s| s.done(now)) {
                 let stem = stem.clone();
@@ -6874,6 +6892,7 @@ impl App {
             Phase::Shelf | Phase::Unwrap { .. } => {
                 self.draw_background(out);
                 match (self.core_picker_shown(), self.selected_stem()) {
+                    _ if self.turn.is_some() => self.draw_turned(out),
                     (Some(picker), Some(stem)) => {
                         let open = ease(picker.openness(self.now()));
                         let dim = 1.0 + (CORE_PICKER_DIM - 1.0) * open;
@@ -9227,6 +9246,7 @@ impl App {
         }
         self.close_game_menu();
         self.core_picker = None;
+        self.turn = None;
         self.keyboard = None;
         self.forget_prompt = false;
         self.shot_wanted = false;
@@ -9327,6 +9347,118 @@ impl App {
         self.core_picker = Some(picker);
         self.shelf_mut().release_hold();
         self.play_held = None;
+    }
+
+    /// Turns the cart in front over to show its stickers.
+    fn turn_over(&mut self) {
+        if self.seated_gift().is_some() {
+            return;
+        }
+        let Some(cart) = self.selected_cart() else {
+            return;
+        };
+        let (platform, stem) = (cart.platform, cart.stem.clone());
+        let record = self
+            .root
+            .as_ref()
+            .and_then(|root| Record::load(root, platform, &stem));
+        self.turn = Some(CartTurn::new(platform, stem, record));
+        self.shelf_mut().release_hold();
+        self.play_held = None;
+    }
+
+    fn turn_input(&mut self, action: Action) {
+        let now = self.now();
+        let Some(turn) = &mut self.turn else {
+            return;
+        };
+        match action {
+            Action::GbaDown(Btn::A | Btn::B) => turn.turn(now),
+            Action::GbaDown(Btn::Left) | Action::ShelfLeft => turn.step(-1, now),
+            Action::GbaDown(Btn::Right) | Action::ShelfRight => turn.step(1, now),
+            _ => {}
+        }
+    }
+
+    /// Puts the cart back once it has come round, or when it is no longer the one in front.
+    fn settle_turn(&mut self) {
+        let Some(turn) = &self.turn else {
+            return;
+        };
+        let here = self
+            .selected_cart()
+            .is_some_and(|c| c.platform == turn.platform && c.stem == turn.stem);
+        if turn.finished(self.now()) || !here || !self.on_shelf() {
+            self.turn = None;
+        }
+    }
+
+    /// Whether the cart in front is showing its back, or is on its way there or from there.
+    pub fn turned_over(&self) -> bool {
+        self.turn.is_some()
+    }
+
+    pub fn cart_turn(&self) -> Option<&CartTurn> {
+        self.turn.as_ref()
+    }
+
+    pub fn set_cart_back(&mut self, tex: TexId, spots: Vec<slot_ui::Spot>) {
+        let now = self.now();
+        if let Some(turn) = &mut self.turn {
+            turn.set_back(tex, spots, now);
+        }
+    }
+
+    pub fn set_held_sticker(&mut self, index: usize, tex: TexId) {
+        if let Some(turn) = &mut self.turn {
+            turn.set_held(index, tex);
+        }
+    }
+
+    fn draw_turned(&self, out: &mut Vec<Draw>) {
+        let Some(turn) = &self.turn else {
+            return;
+        };
+        let (canvas, now) = (self.canvas(), self.now());
+        let open = ease(turn.turned(now));
+        let shelf = self.shelf();
+        let dim = 1.0 + (TURN_DIM - 1.0) * open;
+        shelf.draw_row(canvas, Some(&turn.stem), 0.0, 0.0, dim, out);
+        draw_empty_slot(canvas, self.slot_faces, out);
+        let (x, scale) = shelf.selected_at(canvas);
+        let cart = shelf_cart_shaped(canvas, shelf.selected_shell(), x, scale);
+        let pose = turn.pose(now);
+        let (w, y) = (cart.w * pose.width, cart.y - pose.lift);
+        let x = cart.x + (cart.w - w) / 2.0;
+        match turn.back().filter(|_| pose.back) {
+            Some(tex) => out.push(Draw::Tex {
+                x,
+                y,
+                w,
+                h: cart.h,
+                tex,
+                alpha: 1.0,
+            }),
+            None => shelf.draw_cart_at(shelf.index, [x, y, w, cart.h], out),
+        }
+        if let Some(held) = turn.held(now) {
+            // From its place on the cart to a size it can be read at, kept on the screen.
+            let zoom = cart.w / slot_ui::cart_box(&shelf.carts[shelf.index]).0 as f32;
+            let small = slot_ui::STICKER as f32 / slot_ui::HELD as f32 * zoom;
+            let side = (slot_ui::HELD + 2 * slot_ui::HELD_PAD) as f32;
+            let side = side * (small + (1.0 - small) * held.up);
+            let (cx, cy) = (cart.x + held.spot.x * zoom, cart.y + held.spot.y * zoom);
+            out.push(Draw::Tex {
+                x: (cx - side / 2.0).clamp(0.0, canvas.w - side),
+                y: (cy - side / 2.0).clamp(0.0, slot_ui::slot_name_y(canvas) - side),
+                w: side,
+                h: side,
+                tex: held.tex,
+                alpha: 1.0,
+            });
+        }
+        let alpha = SLOT_NAME_ALPHA * open;
+        slot_ui::draw_slot_title(canvas, self.shelf_platform, alpha, out);
     }
 
     fn core_faces_ready(&self) -> bool {

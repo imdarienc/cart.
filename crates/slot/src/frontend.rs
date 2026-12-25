@@ -23,6 +23,7 @@ use slot_ui::{
 
 use crate::app::{App, LinkRow, Phase, UpdateCart, UpdateScene};
 
+use crate::back_builder::{BackAsk, BackBuilder};
 use crate::build_info::Build;
 use crate::cart_faces::CartFaces;
 use crate::face_builder::FaceBuilder;
@@ -56,6 +57,7 @@ pub struct Frontend {
     link_art: LinkArtBuilder,
     link_art_done: bool,
     core_asked: Option<(Console, String)>,
+    backs: BackSync,
     core_tex: CoreTextures,
     core_built: Option<(Console, String)>,
     undo_tex: Option<TexId>,
@@ -622,6 +624,7 @@ impl Frontend {
             link_art: LinkArtBuilder::spawn(),
             link_art_done: false,
             core_asked: None,
+            backs: BackSync::default(),
             core_tex: CoreTextures::default(),
             core_built: None,
             undo_tex: None,
@@ -1261,6 +1264,7 @@ impl Frontend {
             &mut self.core_tex,
             &mut self.core_built,
         );
+        self.backs.sync(self.session.app_mut(), compositor);
         if !self.link_art_done {
             if let Some(art) = self.link_art.take() {
                 let mut up = |f: &slot_ui::CartFace| Sprite {
@@ -2561,6 +2565,61 @@ fn sync_core_picker(
     );
     app.set_core_board_faces(board_id, lid_id);
     *built = made;
+}
+
+/// The back of the cart that is turned over, and the sticker held up from it.
+#[derive(Default)]
+struct BackSync {
+    builder: Option<BackBuilder>,
+    asked: Option<(Console, String)>,
+    badges: Vec<Option<slot_ui::StickerArt>>,
+    back: Option<TexId>,
+    held: Option<TexId>,
+    holding: Option<usize>,
+}
+
+impl BackSync {
+    fn sync(&mut self, app: &mut App, compositor: &mut Compositor) {
+        let Some(turn) = app.cart_turn() else {
+            self.asked = None;
+            return;
+        };
+        let turned = Some((turn.platform, turn.stem.clone()));
+        if self.asked != turned {
+            let Some(cart) = app.selected_cart().cloned() else {
+                return;
+            };
+            let ask = BackAsk {
+                root: app.root().map(|r| r.to_path_buf()),
+                cart,
+                badges: turn.stickers().iter().map(|s| s.badge.clone()).collect(),
+                seed: turn.seed(),
+            };
+            self.builder.get_or_insert_default().request(ask);
+            self.asked = turned.clone();
+            self.holding = None;
+        }
+        let picked = turn.picked();
+        if picked != self.holding {
+            self.holding = picked;
+            if let Some(index) = picked {
+                let badge = self.badges.get(index).and_then(Option::as_ref);
+                let face = slot_ui::held_sticker(badge);
+                let id = upload_rgba(compositor, &mut self.held, face.w, face.h, &face.rgba);
+                app.set_held_sticker(index, id);
+            }
+        }
+        let Some(built) = self.builder.as_ref().and_then(BackBuilder::take) else {
+            return;
+        };
+        if turned != Some((built.platform, built.stem)) {
+            return;
+        }
+        let face = &built.back.face;
+        let id = upload_rgba(compositor, &mut self.back, face.w, face.h, &face.rgba);
+        self.badges = built.badges;
+        app.set_cart_back(id, built.back.spots);
+    }
 }
 
 #[derive(Default)]
