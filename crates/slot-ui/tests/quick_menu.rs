@@ -66,7 +66,8 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Bootleg Carts",
             "Gold Stickers",
             "Wear & Tear",
-            "Blow on Carts"
+            "Blow on Carts",
+            "Achievements"
         ]
     );
     assert_eq!(
@@ -155,10 +156,14 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::RommDisconnect,
             QuickRow::Apps,
             QuickRow::Extras,
+            QuickRow::Achievements,
+            QuickRow::AchievementsSignIn,
+            QuickRow::AchievementsSignOut,
         ]
     );
     for page in [
         &QuickRow::EXTRAS[..],
+        &QuickRow::ACHIEVEMENTS[..],
         &QuickRow::MAIN[..],
         &QuickRow::SCREEN[..],
         &QuickRow::SCREEN_GENERAL[..],

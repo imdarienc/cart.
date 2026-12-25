@@ -2,6 +2,8 @@ use std::ffi::CString;
 use std::fmt;
 use std::path::Path;
 
+use slot_cheevos::CoreMemory;
+
 use crate::link::Link;
 use crate::rumble::Rumble;
 
@@ -111,6 +113,10 @@ pub trait RetroCore: Send {
     fn unserialize(&mut self, data: &[u8]) -> Result<(), CoreError>;
     fn save_ram(&self) -> Option<Vec<u8>>;
     fn load_save_ram(&mut self, data: &[u8]) -> Result<(), CoreError>;
+    /// Where the console's memory is, for reading what the game is up to.
+    fn memory(&self) -> CoreMemory {
+        CoreMemory::default()
+    }
     /// The console's own work RAM, as the core keeps it.
     fn work_ram(&self) -> Option<&[u8]> {
         None

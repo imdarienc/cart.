@@ -2296,6 +2296,7 @@ dependencies = [
  "rustls",
  "serde_json",
  "sha2",
+ "slot-cheevos",
  "slot-gfx",
  "slot-input",
  "slot-power",
@@ -2322,6 +2323,13 @@ dependencies = [
  "slot-input",
  "slot-power",
  "slot-store",
+]
+
+[[package]]
+name = "slot-cheevos"
+version = "0.1.0"
+dependencies = [
+ "cc",
 ]
 
 [[package]]
@@ -2353,6 +2361,7 @@ name = "slot-retro"
 version = "0.1.0"
 dependencies = [
  "libloading",
+ "slot-cheevos",
  "tempfile",
 ]
 

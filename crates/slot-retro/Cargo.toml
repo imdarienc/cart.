@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 libloading.workspace = true
+slot-cheevos = { path = "../slot-cheevos" }
 
 [dev-dependencies]
 tempfile.workspace = true

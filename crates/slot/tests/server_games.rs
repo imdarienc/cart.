@@ -776,3 +776,23 @@ fn a_game_in_a_folder_is_renamed_and_deleted_where_it_is() {
     assert_eq!(status, 200, "{body}");
     assert!(!d.path().join("Games/Kaizo/Harder.smc").exists());
 }
+
+#[test]
+fn achievements_follow_a_rename_and_go_with_a_purge() {
+    let (d, server) = start();
+    library(d.path());
+    let kept = |stem: &str| d.path().join(format!("Achievements/GBA/{stem}.json"));
+    std::fs::create_dir_all(kept("Alpha").parent().unwrap()).unwrap();
+    std::fs::write(kept("Alpha"), b"{}").unwrap();
+    let p = server.port();
+    let (status, body) = call(p, "POST", "/api/games/GBA/0/rename?name=Gamma.gba", b"");
+    assert_eq!(status, 200, "{body}");
+    assert!(kept("Gamma").exists() && !kept("Alpha").exists());
+
+    let id = &json(&body)["id"];
+    let gone = format!("/api/games/GBA/{id}?purge=true&rom=Gamma.gba");
+    let (status, body) = call(p, "DELETE", &gone, b"");
+    assert_eq!(status, 200, "{body}");
+    assert!(!kept("Gamma").exists());
+    server.stop();
+}

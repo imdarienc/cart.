@@ -6,6 +6,7 @@ use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use libloading::Library;
+use slot_cheevos::{CoreMemory, Descriptor, Region};
 
 use crate::core::{c_path, AvInfo, ButtonMask, CoreError, RetroCore, GBA_H, GBA_W};
 use crate::ffi::*;
@@ -46,6 +47,7 @@ struct Host {
     options: std::collections::HashMap<String, std::ffi::CString>,
     options_dirty: bool,
     declared: std::collections::HashMap<String, Vec<String>>,
+    memory_map: Vec<Descriptor>,
 }
 
 thread_local! {
@@ -209,6 +211,20 @@ unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
             }
             let cb = std::ptr::read(data as *const AudioBufferStatusCallback);
             with_host(|h| h.audio_status = cb.callback).is_some()
+        }
+        SET_MEMORY_MAPS => {
+            let map = if data.is_null() {
+                Vec::new()
+            } else {
+                let map = &*(data as *const MemoryMap);
+                match map.descriptors.is_null() || map.count == 0 {
+                    true => Vec::new(),
+                    false => {
+                        std::slice::from_raw_parts(map.descriptors, map.count as usize).to_vec()
+                    }
+                }
+            };
+            with_host(|h| h.memory_map = map).is_some()
         }
         SET_NETPACKET_INTERFACE => {
             if data.is_null() {
@@ -538,6 +554,7 @@ impl LibretroCore {
                 .collect(),
             options_dirty: false,
             declared: std::collections::HashMap::new(),
+            memory_map: Vec::new(),
         });
         unsafe {
             let _a = Active::bind(&mut host);
@@ -570,8 +587,11 @@ impl LibretroCore {
         if !self.loaded {
             return;
         }
-        let _a = Active::bind(&mut self.host);
-        unsafe { (self.api.unload_game)() };
+        {
+            let _a = Active::bind(&mut self.host);
+            unsafe { (self.api.unload_game)() };
+        }
+        self.host.memory_map.clear();
         self.loaded = false;
     }
 
@@ -584,7 +604,7 @@ impl LibretroCore {
         ok.then_some(buf)
     }
 
-    fn memory(&self, id: c_uint) -> Option<&[u8]> {
+    fn memory_at(&self, id: c_uint) -> Option<&[u8]> {
         let data = unsafe { (self.api.get_memory_data)(id) };
         let len = unsafe { (self.api.get_memory_size)(id) };
         if data.is_null() || len == 0 {
@@ -726,15 +746,15 @@ impl RetroCore for LibretroCore {
     }
 
     fn save_ram(&self) -> Option<Vec<u8>> {
-        let mut sav = self.memory(MEMORY_SAVE_RAM)?.to_vec();
-        if let Some(rtc) = self.memory(MEMORY_RTC) {
+        let mut sav = self.memory_at(MEMORY_SAVE_RAM)?.to_vec();
+        if let Some(rtc) = self.memory_at(MEMORY_RTC) {
             sav.extend_from_slice(rtc);
         }
         Some(sav)
     }
 
     fn work_ram(&self) -> Option<&[u8]> {
-        self.memory(MEMORY_SYSTEM_RAM)
+        self.memory_at(MEMORY_SYSTEM_RAM)
     }
 
     fn load_save_ram(&mut self, data: &[u8]) -> Result<(), CoreError> {
@@ -760,6 +780,25 @@ impl RetroCore for LibretroCore {
             rtc[..m].copy_from_slice(&rest[..m]);
         }
         Ok(())
+    }
+
+    fn memory(&self) -> CoreMemory {
+        if !self.loaded {
+            return CoreMemory::default();
+        }
+        let region = |id| Region {
+            ptr: unsafe { (self.api.get_memory_data)(id) } as *mut u8,
+            len: unsafe { (self.api.get_memory_size)(id) },
+        };
+        CoreMemory {
+            map: self.host.memory_map.clone(),
+            regions: [
+                region(MEMORY_SAVE_RAM),
+                region(MEMORY_RTC),
+                region(MEMORY_SYSTEM_RAM),
+                region(MEMORY_VIDEO_RAM),
+            ],
+        }
     }
 
     fn av_info(&self) -> AvInfo {
@@ -816,6 +855,7 @@ mod tests {
             options,
             options_dirty,
             declared: HashMap::new(),
+            memory_map: Vec::new(),
         })
     }
 

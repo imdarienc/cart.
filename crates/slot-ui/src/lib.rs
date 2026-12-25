@@ -5,6 +5,7 @@ pub use bitmaps::{
     link_port, link_port_light, slot_back, slot_back_light, slot_front, slot_front_light,
     slot_plugged, slot_plugged_light, Mould, SLOT_H, SLOT_W,
 };
+mod back;
 mod backdrop;
 mod barcode;
 mod battery;
@@ -50,6 +51,7 @@ pub mod text;
 mod toast;
 
 pub use art::decode as decode_png;
+pub use back::{cart_back, held_sticker, CartBack, Spot, StickerArt, HELD, HELD_PAD, STICKER};
 pub use backdrop::{
     blur_background, blur_background_at, default_background, default_background_at,
     default_game_bezel_face, draw_backdrop, draw_ground, reference_ground_covers, wallpaper_face,

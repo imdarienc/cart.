@@ -14,6 +14,7 @@ romm = []
 nds = ["slot-store/nds", "slot-ui/nds"]
 
 [dependencies]
+slot-cheevos = { path = "../slot-cheevos" }
 slot-gfx = { path = "../slot-gfx", default-features = false }
 slot-input = { path = "../slot-input" }
 slot-power = { path = "../slot-power" }

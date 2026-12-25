@@ -91,11 +91,11 @@ pub struct CartFace {
     pub h: u32,
 }
 
-struct Spec {
-    w: u32,
-    h: u32,
+pub(crate) struct Spec {
+    pub(crate) w: u32,
+    pub(crate) h: u32,
     label: (u32, u32, u32, u32),
-    mask: &'static [u8],
+    pub(crate) mask: &'static [u8],
     mould: Mould,
     paint: &'static [u8],
     label_mask: Option<&'static [u8]>,
@@ -219,6 +219,10 @@ fn shape_of(cart: &Cart) -> Shape {
         None => Shape::Gba,
         Some(shell) => Shape::Gb(shell),
     }
+}
+
+pub(crate) fn spec_of(cart: &Cart) -> Spec {
+    spec(shape_of(cart))
 }
 
 fn spec(shape: Shape) -> Spec {
@@ -691,16 +695,16 @@ fn relief(px: [u8; 3]) -> [u8; 3] {
 const CLEAR_RIM: u32 = 5;
 
 /// How much of a clear shell is opaque: 80%.
-const CLEAR_ALPHA: u8 = 204;
+pub(crate) const CLEAR_ALPHA: u8 = 204;
 
 /// The neutral shell's flat plastic: 50% grey, the level that leaves the game's colour as it is.
-const NEUTRAL: u8 = 128;
+pub(crate) const NEUTRAL: u8 = 128;
 
 /// Photoshop's Overlay blend of one channel: the neutral shell is the base layer and the game's
 /// colour the blend layer. A base of 50% grey gives the colour exactly, a darker base darkens it
 /// toward black and a lighter base lightens it toward white, so the shell's highlights, shadows
 /// and embossed console name all follow whatever colour the game sets.
-fn overlay(base: u8, colour: u8) -> u8 {
+pub(crate) fn overlay(base: u8, colour: u8) -> u8 {
     let (base, colour) = (i32::from(base), i32::from(colour));
     let out = if base >= i32::from(NEUTRAL) {
         colour + ((255 - colour) * (base - i32::from(NEUTRAL)) + 63) / 127

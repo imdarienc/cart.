@@ -281,3 +281,35 @@ fn the_pair_comes_apart_after_a_play_that_wears_it_and_b_marks_nothing_while_the
     assert!(app.lock_scene().is_none() && app.locked().is_none());
     assert!(matches!(app.phase(), Phase::Shelf));
 }
+
+#[test]
+fn what_a_pair_earns_is_on_the_back_of_sonic_and_knuckles() {
+    use slot::cheevos::record::{Record, Sticker};
+    let d = card(&[S3], SlotState::default());
+    for (stem, total, title) in [
+        (SK, 10, "Alone"),
+        (&*format!("{SK} + {S3}"), 20, "Together"),
+    ] {
+        let sticker = Sticker {
+            id: total as u32,
+            title: title.into(),
+            description: String::new(),
+            badge: String::new(),
+            points: 5,
+            at: 1,
+        };
+        let record = Record {
+            game: 1,
+            total,
+            beaten: false,
+            unlocked: vec![sticker],
+        };
+        record.save(d.path(), Platform::Genesis, stem).unwrap();
+    }
+    let mut p = Pass::boot(d.path());
+    p.tap(Btn::B);
+    assert_eq!(
+        p.session.app().slot_text().as_deref(),
+        Some("2 of 30 achievements")
+    );
+}

@@ -9,6 +9,7 @@ pub mod app;
 pub mod apps;
 pub mod art;
 pub mod audio;
+pub mod back_builder;
 pub mod baseos;
 pub mod boot_time;
 pub mod bootlogo;
@@ -17,6 +18,8 @@ pub mod build_info;
 pub mod cable;
 pub mod card_log;
 pub mod cart_faces;
+pub mod cart_turn;
+pub mod cheevos;
 pub mod core;
 pub mod core_picker;
 #[cfg(all(unix, not(target_os = "android")))]

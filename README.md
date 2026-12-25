@@ -115,6 +115,7 @@ slot asks forks that add systems to use a different name, so this one is called 
 - [RetroArch's assets](https://github.com/libretro/retroarch-assets) (CC BY 4.0) guided the other carts and supply the console pictures on the web page.
 - [ScreenScraper](https://www.screenscraper.fr) and its contributors scanned the cartridge labels that Fetch Art downloads (CC BY-NC-SA 4.0), by way of [floppy-art](https://github.com/Mikasway/floppy-art). They are not part of cart.
 - [mGBA](https://mgba.io), [gpSP](https://github.com/libretro/gpsp), [Gambatte](https://github.com/libretro/gambatte-libretro), [FCEUmm](https://github.com/libretro/libretro-fceumm), [Snes9x](https://github.com/libretro/snes9x), [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX), [Nestopia](https://github.com/libretro/nestopia), [Supafaust](https://github.com/libretro/supafaust), [PicoDrive](https://github.com/libretro/picodrive) and [Gearsystem](https://github.com/drhelius/Gearsystem) do the hard part.
+- [RetroAchievements](https://retroachievements.org) and its members make the achievements, and [rcheevos](https://github.com/RetroAchievements/rcheevos) (MIT) checks them.
 
 ## Licences
 

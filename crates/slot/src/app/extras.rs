@@ -135,7 +135,7 @@ impl App {
             self.drop_b();
             return;
         }
-        if !self.state.gold_stickers {
+        if self.turned_over() || !self.state.gold_stickers {
             return;
         }
         if self.now().saturating_sub(at) < STICKER_HOLD_MS {
@@ -165,6 +165,16 @@ impl App {
         self.unsaved_plays = true;
         self.save_plays();
         self.remark();
+    }
+
+    /// Gives the game in the slot its gold sticker.
+    pub(super) fn beat_seated(&mut self) {
+        if let Some((platform, stem)) = self.seated_id() {
+            self.plays.entry(platform, &stem).beaten = true;
+            self.unsaved_plays = true;
+            self.save_plays();
+            self.remark();
+        }
     }
 
     /// Decides the next NES cart's fate instead of leaving it to chance.

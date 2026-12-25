@@ -21,3 +21,4 @@ pub use libretro::LibretroCore;
 pub use link::{Link, LinkChannel, LoopbackLink};
 pub use mock::MockCore;
 pub use rumble::Rumble;
+pub use slot_cheevos::{CoreMemory, Descriptor, Region};

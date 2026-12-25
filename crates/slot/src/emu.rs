@@ -6,6 +6,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crate::cable::{self, Cable};
+use crate::cheevos::watch::Watcher;
 use slot_retro::{mask_for, ButtonMask, Link, LinkChannel, RetroCore, Rumble, NETPACKET_RELIABLE};
 
 use crate::audio::Ring;
@@ -87,6 +88,7 @@ enum Cmd {
     SetOption(String, String),
     Refresh,
     Reset,
+    Watch(Box<Watcher>),
 }
 
 struct Shared {
@@ -292,6 +294,11 @@ impl EmuHandle {
 
     pub fn end_link(&self) {
         request(&self.cmds, &self.shared, Cmd::EndLink);
+    }
+
+    /// Has the game watched for achievements for as long as it runs.
+    pub fn watch(&self, watcher: Watcher) {
+        request(&self.cmds, &self.shared, Cmd::Watch(Box::new(watcher)));
     }
 
     pub fn set_option(&self, key: &str, value: &str) {
@@ -675,11 +682,20 @@ impl Worker {
         let mut cable_wait = Duration::ZERO;
         let mut ff = (0u32, 0u32, Duration::ZERO, Instant::now());
         let mut owed = 0u32;
+        let mut watcher: Option<Box<Watcher>> = None;
+        let mut rewound = false;
         let mut tally = crate::tally::Tally::default();
         let mut cuts = 0;
         while !self.shared.stop.load(Ordering::Relaxed) {
             for cmd in self.cmds.try_iter() {
-                self.apply(cmd, core.as_mut(), &mut transport, &mut cable, &link);
+                self.apply(
+                    cmd,
+                    core.as_mut(),
+                    &mut transport,
+                    &mut cable,
+                    &link,
+                    &mut watcher,
+                );
             }
 
             if let Some(t) = transport.as_mut() {
@@ -765,6 +781,15 @@ impl Worker {
             if speed != Speed::Fast {
                 owed = 0;
             }
+            if let Some(w) = watcher.as_mut() {
+                if rewound && !rewinding {
+                    w.jumped();
+                }
+                if speed == Speed::Paused || rewinding {
+                    w.idle(&*core);
+                }
+            }
+            rewound = rewinding;
             let cut = self.shared.cuts.load(Ordering::Relaxed);
             if rewinding || cut != cuts {
                 cuts = cut;
@@ -845,7 +870,12 @@ impl Worker {
                                 }
                             }
                         }
-                        None => core.run_frame(input),
+                        None => {
+                            core.run_frame(input);
+                            if let Some(w) = watcher.as_mut() {
+                                w.frame(&*core);
+                            }
+                        }
                     }
                     if self.shared.counting.load(Ordering::Relaxed)
                         && core.work_ram().is_some_and(|ram| tally.died(ram))
@@ -980,7 +1010,14 @@ impl Worker {
                         }
                         Wait::Request => {
                             for cmd in self.cmds.try_iter() {
-                                self.apply(cmd, core.as_mut(), &mut transport, &mut cable, &link);
+                                self.apply(
+                                    cmd,
+                                    core.as_mut(),
+                                    &mut transport,
+                                    &mut cable,
+                                    &link,
+                                    &mut watcher,
+                                );
                             }
                             continue;
                         }
@@ -1003,7 +1040,14 @@ impl Worker {
             }
         }
         for cmd in self.cmds.try_iter() {
-            self.apply(cmd, core.as_mut(), &mut transport, &mut cable, &link);
+            self.apply(
+                cmd,
+                core.as_mut(),
+                &mut transport,
+                &mut cable,
+                &link,
+                &mut watcher,
+            );
         }
         ring.set_muted(false);
         ring.set_idle(false);
@@ -1020,6 +1064,7 @@ impl Worker {
         transport: &mut Option<Box<dyn LinkChannel>>,
         cable: &mut Option<Cable>,
         link: &Link,
+        watcher: &mut Option<Box<Watcher>>,
     ) {
         match cmd {
             Cmd::Save(reply) => match core.serialize() {
@@ -1031,6 +1076,9 @@ impl Worker {
             Cmd::Load(state) => {
                 if let Err(e) = core.unserialize(&self.for_core(state)) {
                     eprintln!("slot: {e}");
+                }
+                if let Some(w) = watcher {
+                    w.jumped();
                 }
                 self.shared.cuts.fetch_add(1, Ordering::Relaxed);
             }
@@ -1093,8 +1141,12 @@ impl Worker {
             }
             Cmd::Reset => {
                 core.reset();
+                if let Some(w) = watcher {
+                    w.reset();
+                }
                 self.shared.cuts.fetch_add(1, Ordering::Relaxed);
             }
+            Cmd::Watch(w) => *watcher = Some(w),
             Cmd::EndLink => {
                 self.shared.link_lost.store(false, Ordering::Relaxed);
                 self.shared.peer_ended.store(false, Ordering::Relaxed);

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
 use slot_gfx::{Canvas, GameLayout, Sizing, OUT_H, OUT_W, WHOLE_TEXTURE};
@@ -25,6 +26,10 @@ use slot_ui::{
 use crate::art::jobs::{no_art_jobs, ArtEvent, ArtJob, ArtJobs};
 use crate::art::make::Kind as ArtKind;
 use crate::audio::Sfx;
+use crate::cart_turn::CartTurn;
+use crate::cheevos::account::Account;
+use crate::cheevos::site::SignInFail;
+use crate::cheevos::watch::News;
 use crate::core_picker::{Chip, CorePicker, Outcome, Press};
 use crate::fetch_art::{
     stage_at, FetchArt, FetchTex, Landed as ArtLanded, Run as ArtRun, Scene as ArtScene, Stage,
@@ -49,6 +54,7 @@ use slot_store::{
     CarouselKeys, Controls, Device, GameButton, Modifier, ShortcutKeys,
 };
 
+mod achievements;
 mod extras;
 pub use extras::{Dust, PUFFS, STICKER_HOLD_MS};
 
@@ -153,6 +159,8 @@ const SLOT_NAME_IN_MS: Millis = 200;
 const SLOT_NAME_HOLD_MS: Millis = 1200;
 const SLOT_NAME_OUT_MS: Millis = 800;
 const SLOT_NAME_ALPHA: f32 = 1.0;
+/// How bright the other carts stay next to one that is turned over.
+const TURN_DIM: f32 = 0.45;
 const CORE_PICKER_DIM: f32 = 0.25 / (1.0 - CORE_PICKER_RECEDE);
 const LINK_TEXT_Y: f32 = 44.0;
 const EDIT_DIM: [f32; 4] = [0.043, 0.043, 0.059, 0.38];
@@ -494,6 +502,8 @@ pub enum KeyboardFor {
     NetworkName,
     RommServer,
     RommPort,
+    AchievementsUser,
+    AchievementsPassword { user: String },
 }
 
 pub struct NetLegends {
@@ -574,6 +584,9 @@ enum NetNotice {
     NoNetwork,
     RommNoServer,
     RommPort,
+    SigningIn,
+    SignInRefused,
+    SignInUnreached,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -668,6 +681,8 @@ pub struct App {
     shutdown_faces: Vec<(TexId, u32, u32)>,
     repair_faces: Vec<(TexId, u32, u32)>,
     core_picker: Option<CorePicker>,
+    /// The cart in front, turned over or on its way.
+    turn: Option<CartTurn>,
     lock: Option<LockScene>,
     /// What fits on the Sonic & Knuckles at the front of the shelf, and which one that is.
     lock_ons: Vec<LockOn>,
@@ -757,6 +772,13 @@ pub struct App {
     quick_wallpaper_faces: Option<[(TexId, u32, u32); 2]>,
     quick_network_faces: Option<[(TexId, u32, u32); 2]>,
     quick_romm_faces: [Option<[(TexId, u32, u32); 2]>; 4],
+    quick_account_faces: Option<[(TexId, u32, u32); 2]>,
+    /// Who is signed in to RetroAchievements.
+    account: Option<Account>,
+    signing_in: Option<Receiver<Result<Account, SignInFail>>>,
+    achievement_news: Option<Receiver<News>>,
+    /// A toast whose words are only known when it is shown, and how many there were.
+    achievement_said: Option<(u64, String)>,
     seated_platform: Option<Platform>,
     pub romm: crate::romm::RommConf,
     quick_palette_faces: Option<[(TexId, u32, u32); 2]>,
@@ -1210,6 +1232,7 @@ impl App {
             shutdown_faces: Vec::new(),
             repair_faces: Vec::new(),
             core_picker: None,
+            turn: None,
             lock: None,
             lock_ons: Vec::new(),
             lock_ons_for: None,
@@ -1297,6 +1320,11 @@ impl App {
             quick_wallpaper_faces: None,
             quick_network_faces: None,
             quick_romm_faces: [None; 4],
+            quick_account_faces: None,
+            account: None,
+            signing_in: None,
+            achievement_news: None,
+            achievement_said: None,
             seated_platform: None,
             romm: crate::romm::RommConf::default(),
             quick_palette_faces: None,
@@ -1387,6 +1415,7 @@ impl App {
         app.give_wallpapers(root);
         tell_libc_the_zone(app.state.zone);
         app.romm = crate::romm::RommConf::load(root);
+        app.account = Account::load(root).filter(|_| crate::cheevos::HERE);
         app.gifts = crate::romm::Gifts::load(root);
         app.shortcuts = read_shortcuts(root);
         app.controls = read_controls(root);
@@ -1588,6 +1617,7 @@ impl App {
         matches!(btn, Btn::Up | Btn::Down)
             && matches!(self.phase, Phase::Shelf)
             && self.core_picker.is_none()
+            && self.turn.is_none()
             && self.lock.is_none()
             && self.studio.is_none()
             && self.keyboard.is_none()
@@ -1612,7 +1642,9 @@ impl App {
         match self.phase {
             Phase::SetClock { .. } => true,
             Phase::QuickMenu { .. } => vertical,
-            Phase::Shelf => vertical && self.core_picker.is_none() && self.lock.is_none(),
+            Phase::Shelf => {
+                vertical && self.core_picker.is_none() && self.turn.is_none() && self.lock.is_none()
+            }
             Phase::Polaroids { .. } if self.guide.is_some() => true,
             Phase::Polaroids { .. } => match self.shot_viewer.as_ref().map(ShotViewer::mode) {
                 Some(ShotMode::Grid) => true,
@@ -2962,7 +2994,11 @@ impl App {
                 crate::romm::Protocol::Http => QuickValue::Http,
             }),
             QuickRow::RommSelfSigned => Some(QuickValue::flag(self.romm.self_signed)),
-            QuickRow::Romm
+            QuickRow::Achievements => Some(QuickValue::flag(self.account.is_some())),
+            QuickRow::AchievementsSignIn
+            | QuickRow::AchievementsAccount
+            | QuickRow::AchievementsSignOut
+            | QuickRow::Romm
             | QuickRow::RommServer
             | QuickRow::RommPort
             | QuickRow::RommPair
@@ -3515,6 +3551,13 @@ impl App {
             true => hidden.extend(QuickRow::ROMM_SETUP),
             false => hidden.extend(QuickRow::ROMM_PAIRED),
         }
+        if !crate::cheevos::HERE {
+            hidden.push(QuickRow::Achievements);
+        }
+        match self.account {
+            Some(_) => hidden.push(QuickRow::ACHIEVEMENTS[0]),
+            None => hidden.extend(&QuickRow::ACHIEVEMENTS[1..]),
+        }
         if self.romm.protocol == crate::romm::Protocol::Http {
             hidden.push(QuickRow::RommSelfSigned);
         }
@@ -3652,6 +3695,9 @@ impl App {
     }
 
     pub fn slot_text(&self) -> Option<String> {
+        if let Some(turn) = &self.turn {
+            return Some(turn.caption());
+        }
         match &self.slot_title {
             Some(title) => Some(title.clone()),
             None => self.shelf_platform_name().map(str::to_string),
@@ -4838,7 +4884,9 @@ impl App {
             if matches!(action, Action::GbaDown(_)) {
                 self.leaving = None;
             }
+            self.turn_aside(action);
             match action {
+                _ if self.turn.is_some() => {}
                 Action::GbaDown(Btn::Y) if self.edit.is_none() => self.press = Some((Btn::Y, now)),
                 Action::GbaDown(Btn::B)
                     if self.edit.is_none() && self.lock.is_none() && self.state.gold_stickers =>
@@ -4851,6 +4899,7 @@ impl App {
         }
         match self.phase {
             Phase::Shelf => match action {
+                _ if self.turn.is_some() => self.turn_input(action),
                 _ if self.lock.is_some() => self.lock_input(action),
                 Action::SelectHold if self.core_picker.is_none() && self.studio.is_none() => {
                     if self.edit.is_none() {
@@ -4910,8 +4959,14 @@ impl App {
                 Action::QuickMenu => self.open_quick_menu(),
                 Action::GbaDown(Btn::A) => self.play_held = Some(now),
                 Action::GbaDown(Btn::B) => self.b_held = Some(now),
-                // `b_held` still set here means B was tapped, not held.
-                Action::GbaUp(Btn::B) => self.drop_b(),
+                Action::GbaUp(Btn::B) => {
+                    // Still set here means B was tapped, not held.
+                    let tapped = self.b_held.is_some();
+                    self.drop_b();
+                    if tapped {
+                        self.turn_over();
+                    }
+                }
                 Action::GbaUp(Btn::A) => {
                     if self.play_held.take().is_some() && !self.unwrap_seated() {
                         self.play(false);
@@ -5254,6 +5309,9 @@ impl App {
                 );
             }
             QuickRow::RommPair => self.pair_romm(),
+            QuickRow::AchievementsSignIn => self.open_sign_in(),
+            QuickRow::AchievementsSignOut => self.sign_out(),
+            QuickRow::AchievementsAccount => {}
             QuickRow::RommDisconnect => {
                 self.romm_jobs.ask(RommJob::Disconnect(self.romm.clone()));
             }
@@ -5266,6 +5324,7 @@ impl App {
             | QuickRow::Shortcuts
             | QuickRow::General
             | QuickRow::Extras
+            | QuickRow::Achievements
             | QuickRow::Network
             | QuickRow::Romm
             | QuickRow::Wifi
@@ -5531,6 +5590,10 @@ impl App {
             | QuickRow::RommStatus
             | QuickRow::RommPairedServer
             | QuickRow::RommDisconnect
+            | QuickRow::Achievements
+            | QuickRow::AchievementsSignIn
+            | QuickRow::AchievementsAccount
+            | QuickRow::AchievementsSignOut
             | QuickRow::Server => return,
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt => return,
@@ -5855,6 +5918,8 @@ impl App {
             self.shelf_mut().release_hold();
             self.press = None;
         }
+        self.settle_turn();
+        self.hear_achievements();
         if let Phase::Unwrap { stem } = &self.phase {
             if self.unwrap_scene.is_none_or(|s| s.done(now)) {
                 let stem = stem.clone();
@@ -6922,6 +6987,7 @@ impl App {
                     wallpaper: self.quick_wallpaper_faces,
                     networks: self.quick_network_faces,
                     romm: self.quick_romm_faces,
+                    account: self.quick_account_faces,
                     faces: self.quick_menu_faces.as_ref(),
                     ground: self.menu_ground(),
                     palette: self.quick_palette_faces,
@@ -6946,6 +7012,7 @@ impl App {
             Phase::Shelf | Phase::Unwrap { .. } => {
                 self.draw_background(out);
                 match (self.core_picker_shown(), self.selected_stem()) {
+                    _ if self.turn.is_some() => self.draw_turned(out),
                     (None, Some(stem)) if self.lock.is_some() => {
                         self.draw_row_behind_pair(stem, 0.0, out);
                         draw_empty_slot(self.canvas(), self.slot_faces, out);
@@ -7121,6 +7188,7 @@ impl App {
                 wallpaper: None,
                 networks: None,
                 romm: [None; 4],
+                account: None,
                 faces: self.quick_menu_faces.as_ref(),
                 ground: None,
                 palette: self.quick_palette_faces,
@@ -7337,6 +7405,9 @@ impl App {
             false => back,
         };
         self.draw_side_legend(left, false, y, out);
+        if row == QuickRow::AchievementsAccount {
+            return;
+        }
         let right = if row.opens() { open } else { change };
         self.draw_side_legend(right, true, y, out);
     }
@@ -9318,6 +9389,7 @@ impl App {
         }
         self.close_game_menu();
         self.core_picker = None;
+        self.turn = None;
         self.lock = None;
         self.keyboard = None;
         self.forget_prompt = false;
@@ -12825,6 +12897,18 @@ impl App {
                 "",
             ),
             KeyboardFor::CollectionName => self.name_collection(text),
+            KeyboardFor::AchievementsUser if text.trim().is_empty() => {}
+            KeyboardFor::AchievementsUser => self.open_keyboard(
+                PASSWORD_TITLE,
+                Some(achievements::SITE),
+                KeyboardFor::AchievementsPassword {
+                    user: text.trim().to_string(),
+                },
+                slot_ui::Layout::General,
+                "",
+            ),
+            KeyboardFor::AchievementsPassword { .. } if text.is_empty() => {}
+            KeyboardFor::AchievementsPassword { user } => self.sign_in(user, text),
             KeyboardFor::RommServer => {
                 self.romm.server = text.trim().to_string();
                 self.keyboard = None;
@@ -13210,6 +13294,15 @@ impl App {
             UpdateState::Notice(NetNotice::RommNoServer) => (
                 "Enter a server first".into(),
                 "Set Server before pairing.".into(),
+            ),
+            UpdateState::Notice(NetNotice::SigningIn) => ("Signing in".into(), String::new()),
+            UpdateState::Notice(NetNotice::SignInRefused) => (
+                "Could not sign in".into(),
+                "Check the username and password.".into(),
+            ),
+            UpdateState::Notice(NetNotice::SignInUnreached) => (
+                "Could not sign in".into(),
+                "RetroAchievements did not answer. Try again later.".into(),
             ),
             UpdateState::Notice(NetNotice::ServerFailed) => {
                 ("Gamebit failed".into(), "Gamebit has stopped.".into())

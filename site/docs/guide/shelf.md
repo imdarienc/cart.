@@ -12,6 +12,7 @@
 | <kbd>A</kbd> | Insert the cart |
 | <kbd>Hold B</kbd> | Mark the game beaten with a gold sticker, or peel it off |
 | <kbd>Hold A</kbd> | Insert the cart and don't auto load the save state |
+| <kbd>B</kbd> | Turn the cart over to see its [achievements](achievements.md) |
 | <kbd>START</kbd> | Choose the emulator |
 | <kbd>SELECT</kbd> | Open [Cart Studio](customizing.md#cart-studio-on-the-device) for the cart you're on |
 | <kbd>MENU</kbd> | Open settings |
