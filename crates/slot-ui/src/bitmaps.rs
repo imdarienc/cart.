@@ -167,6 +167,72 @@ fn pak_png(shell: GbShell) -> (&'static [u8], &'static [u8]) {
     }
 }
 
+/// The back of a cart as bare grey plastic, and what is on it in its own colours: the printed labels
+/// and the screws. `tools/added_carts/backs.py` drew them. No shell is the GBA's own cart.
+pub fn cart_back(shell: Option<GbShell>) -> (&'static [u8], &'static [u8]) {
+    const N: usize = GbShell::COUNT + 1;
+    static BACK: [OnceLock<Vec<u8>>; N] = [const { OnceLock::new() }; N];
+    static PRINT: [OnceLock<Vec<u8>>; N] = [const { OnceLock::new() }; N];
+    macro_rules! drawn {
+        ($name:literal) => {
+            (
+                include_bytes!(concat!("../../../assets/", $name, "_back.png")) as &[u8],
+                include_bytes!(concat!("../../../assets/", $name, "_print.png")) as &[u8],
+            )
+        };
+    }
+    let (back, print) = match shell {
+        None => drawn!("gba"),
+        Some(GbShell::Notched) => drawn!("gb"),
+        Some(GbShell::Rounded) => drawn!("gbc"),
+        Some(GbShell::Nes) => drawn!("nes"),
+        Some(GbShell::Famicom) => drawn!("famicom"),
+        Some(GbShell::Snes) => drawn!("snes"),
+        Some(GbShell::SuperFamicom) => drawn!("sfc"),
+        Some(GbShell::Genesis) => drawn!("genesis"),
+        Some(GbShell::MegaDrive) => drawn!("megadrive"),
+        Some(GbShell::GameGear) => drawn!("gg"),
+    };
+    let (w, h) = shell.map_or((crate::cart::CART_W, crate::cart::CART_H), GbShell::size);
+    let n = shell.map_or(N - 1, |shell| shell as usize);
+    (load(back, w, h, &BACK[n]), load(print, w, h, &PRINT[n]))
+}
+
+/// The back of a DS card, in the same two parts: plain plastic with a dip in it, and the contacts in
+/// their row of windows at the foot.
+#[cfg(feature = "nds")]
+pub fn ds_back() -> (&'static [u8], &'static [u8]) {
+    static PARTS: OnceLock<(Vec<u8>, Vec<u8>)> = OnceLock::new();
+    const CONTACTS: i32 = 17;
+    const PITCH: i32 = 9;
+    let (w, h) = (DS_CART_W as i32, DS_CART_H as i32);
+    let first = (w - CONTACTS * PITCH) / 2;
+    let (top, foot) = (h - 46, h - 12);
+    let (back, print) = PARTS.get_or_init(|| {
+        let (mut back, mut print) = (Vec::new(), Vec::new());
+        for i in 0..w * h {
+            let (x, y) = (i % w, i / w);
+            let (n, across) = ((x - first).div_euclid(PITCH), (x - first).rem_euclid(PITCH));
+            let row = (0..CONTACTS).contains(&n) && (top..foot).contains(&y);
+            let panel = (22..w - 22).contains(&x) && (24..top - 18).contains(&y);
+            let grey = match () {
+                _ if panel && (y == 24 || x == 22) => 88,
+                _ if panel && (y == top - 19 || x == w - 23) => 168,
+                _ if panel => 122,
+                _ => 128,
+            };
+            back.extend_from_slice(&[grey, grey, grey, 255]);
+            print.extend_from_slice(&match row && across < PITCH - 2 {
+                true if across == 0 || y < top + 2 => [40, 32, 18, 255],
+                true => [206 - (y - top) as u8, 164 - (y - top) as u8, 78, 255],
+                false => [0; 4],
+            });
+        }
+        (back, print)
+    });
+    (back, print)
+}
+
 /// The inside of an added system's cart, and the board in it. `tools/added_carts` drew them.
 fn added_inside(shell: GbShell) -> Option<(&'static [u8], &'static [u8])> {
     macro_rules! drawn {

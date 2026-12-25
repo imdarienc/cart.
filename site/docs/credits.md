@@ -17,7 +17,7 @@ cart is a fork of [slot](https://github.com/slot-cfw/slot), which made nearly al
 Skeuomorphic UI
 :   [Markus](https://github.com/MarkusMaribu)
 
-NES, Super Nintendo and Genesis cartridges
+NES, Super Nintendo and Genesis cartridges, and the notices on the Nintendo backs
 :   Shaded from [RetroXR](https://github.com/RetroXR/RetroXR)'s measured models by Ryan McClelland, under GPL-3.0
 
 Labels for the added systems
