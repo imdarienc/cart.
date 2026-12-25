@@ -2,6 +2,8 @@ use std::ffi::{c_char, c_int, c_uint, c_void};
 
 use libloading::Library;
 
+use slot_cheevos::Descriptor;
+
 use crate::core::CoreError;
 
 pub const API_VERSION: c_uint = 1;
@@ -15,6 +17,7 @@ pub const GET_VARIABLE_UPDATE: c_uint = 17;
 pub const GET_RUMBLE_INTERFACE: c_uint = 23;
 pub const GET_LOG_INTERFACE: c_uint = 27;
 pub const GET_SAVE_DIRECTORY: c_uint = 31;
+pub const SET_MEMORY_MAPS: c_uint = 36 | 0x10000;
 pub const SET_AUDIO_BUFFER_STATUS_CALLBACK: c_uint = 62;
 pub const SET_NETPACKET_INTERFACE: c_uint = 78;
 
@@ -27,6 +30,8 @@ pub const PIXEL_FORMAT_RGB565: c_uint = 2;
 pub const DEVICE_JOYPAD: c_uint = 1;
 pub const MEMORY_SAVE_RAM: c_uint = 0;
 pub const MEMORY_RTC: c_uint = 1;
+pub const MEMORY_SYSTEM_RAM: c_uint = 2;
+pub const MEMORY_VIDEO_RAM: c_uint = 3;
 pub const JOYPAD_MASK: c_uint = 256;
 
 pub const NETPACKET_RELIABLE: i32 = 1 << 0;
@@ -73,6 +78,12 @@ pub struct Variable {
 #[repr(C)]
 pub struct LogCallback {
     pub log: *const c_void,
+}
+
+#[repr(C)]
+pub struct MemoryMap {
+    pub descriptors: *const Descriptor,
+    pub count: c_uint,
 }
 
 pub type SetRumbleStateFn = unsafe extern "C" fn(c_uint, c_uint, u16) -> bool;
