@@ -15,6 +15,7 @@ mod box_screen;
 mod cart;
 mod checkbox;
 mod clock;
+mod die_cut;
 mod draw;
 mod edit_text;
 mod footer;

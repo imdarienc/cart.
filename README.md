@@ -111,7 +111,7 @@ slot asks forks that add systems to use a different name, so this one is called 
 
 - [slot](https://github.com/slot-cfw/slot) made the frontend.
 - [Markus](https://github.com/MarkusMaribu) made slot's skeuomorphic art, which the added cartridges are drawn to match.
-- [RetroXR](https://github.com/RetroXR/RetroXR) by Ryan McClelland (GPL-3.0) has the measured cartridge models that the NES, Super Nintendo, Super Famicom and Genesis carts are shaded from.
+- [RetroXR](https://github.com/RetroXR/RetroXR) by Ryan McClelland (GPL-3.0) has the measured cartridge models that the NES, Super Nintendo, Super Famicom and Genesis carts are shaded from, and the notices on the backs of the Nintendo ones.
 - [RetroArch's assets](https://github.com/libretro/retroarch-assets) (CC BY 4.0) guided the other carts and supply the console pictures on the web page.
 - [ScreenScraper](https://www.screenscraper.fr) and its contributors scanned the cartridge labels that Fetch Art downloads (CC BY-NC-SA 4.0), by way of [floppy-art](https://github.com/Mikasway/floppy-art). They are not part of cart.
 - [mGBA](https://mgba.io), [gpSP](https://github.com/libretro/gpsp), [Gambatte](https://github.com/libretro/gambatte-libretro), [FCEUmm](https://github.com/libretro/libretro-fceumm), [Snes9x](https://github.com/libretro/snes9x), [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX), [Nestopia](https://github.com/libretro/nestopia), [Supafaust](https://github.com/libretro/supafaust), [PicoDrive](https://github.com/libretro/picodrive) and [Gearsystem](https://github.com/drhelius/Gearsystem) do the hard part.

@@ -24,6 +24,8 @@ Achievements are earned in casual mode, which RetroAchievements also calls softc
 
 ## The back of the cart
 
+Each system's cart has its own back, with the labels, lettering and screws of the real one. A badge is redrawn in big pixels and cut out as a worn sticker. Stickers go on the bare plastic first, and over the labels once you have earned more. A gold star stands in for a badge that has not been fetched yet.
+
 | Button | Does |
 | --- | --- |
 | Tap <kbd>B</kbd> | Turn the cart over, and back again |

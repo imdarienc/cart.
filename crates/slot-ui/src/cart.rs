@@ -221,6 +221,16 @@ fn shape_of(cart: &Cart) -> Shape {
     }
 }
 
+/// The other side of a cart: its bare plastic, and the labels and screws on it.
+pub(crate) fn back_of(cart: &Cart) -> (&'static [u8], &'static [u8]) {
+    match shape_of(cart) {
+        Shape::Gba => bitmaps::cart_back(None),
+        Shape::Gb(shell) => bitmaps::cart_back(Some(shell)),
+        #[cfg(feature = "nds")]
+        Shape::Ds => bitmaps::ds_back(),
+    }
+}
+
 pub(crate) fn spec_of(cart: &Cart) -> Spec {
     spec(shape_of(cart))
 }
