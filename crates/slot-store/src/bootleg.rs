@@ -40,8 +40,11 @@ pub fn bootleg(cart: &Cart) -> Option<Bootleg> {
 
 /// Reads what `bootleg` has to know from the game's file, the first time.
 pub fn read_for_bootleg(cart: &Cart) {
-    if cart.platform == Platform::Snes {
-        world(&cart.rom);
+    match cart.platform {
+        Platform::Snes => world(&cart.rom),
+        Platform::Gba => drop(header_index::gba_code(&cart.rom)),
+        Platform::Gb | Platform::Gbc => drop(header_index::gb_header(&cart.rom)),
+        _ => {}
     }
 }
 

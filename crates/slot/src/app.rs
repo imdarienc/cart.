@@ -4689,6 +4689,9 @@ impl App {
 
     pub fn apply(&mut self, action: Action) {
         self.track_held_dir(action);
+        if !matches!(action, Action::GbaDown(Btn::B) | Action::GbaUp(_)) {
+            self.drop_b();
+        }
         match action {
             Action::LidClose => return self.doze(),
             Action::LidOpen => return self.wake(),
@@ -4878,10 +4881,8 @@ impl App {
                 Action::QuickMenu => self.open_quick_menu(),
                 Action::GbaDown(Btn::A) => self.play_held = Some(now),
                 Action::GbaDown(Btn::B) => self.b_held = Some(now),
-                Action::GbaUp(Btn::B) => {
-                    // Still set here means B was tapped, not held.
-                    self.b_held = None;
-                }
+                // `b_held` still set here means B was tapped, not held.
+                Action::GbaUp(Btn::B) => self.drop_b(),
                 Action::GbaUp(Btn::A) => {
                     if self.play_held.take().is_some() && !self.unwrap_seated() {
                         self.insert_or_blow(false);

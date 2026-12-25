@@ -1,5 +1,5 @@
 #!/bin/sh
-# Plays one free game in each core Cart adds, and passes a save between each system's two, from the folder SYSTEM: run.sh SYSTEM
+# Plays one free game in each core Cart adds, passes a save between each system's two, and looks for the memory the death tally reads, from the folder SYSTEM: run.sh SYSTEM
 set -eu
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -27,3 +27,4 @@ play picodrive crazydriver.bin
 play genesis_plus_gx colours.gg
 play gearsystem colours.gg
 python3 "$here/battery.py" "$system"
+python3 "$here/deaths.py" "$system"
