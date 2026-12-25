@@ -7359,6 +7359,9 @@ impl App {
             false => back,
         };
         self.draw_side_legend(left, false, y, out);
+        if row == QuickRow::AchievementsAccount {
+            return;
+        }
         let right = if row.opens() { open } else { change };
         self.draw_side_legend(right, true, y, out);
     }
