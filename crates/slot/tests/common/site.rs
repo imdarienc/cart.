@@ -27,7 +27,8 @@ pub struct FakeSite {
 }
 
 impl FakeSite {
-    /// `achievements` are an id, a title and the condition in the site's own notation.
+    /// `achievements` are an id, a title and the condition in the site's own notation. Earning
+    /// one titled "The End" beats the game.
     pub fn start(achievements: &[(u32, &str, &str)]) -> FakeSite {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let host = format!("http://{}", listener.local_addr().unwrap());
@@ -35,10 +36,14 @@ impl FakeSite {
         let list: Vec<Value> = achievements
             .iter()
             .map(|(id, title, when)| {
+                let kind = match *title {
+                    "The End" => "win_condition",
+                    _ => "",
+                };
                 json!({
                     "ID": id, "Title": title, "Description": format!("About {title}"), "Flags": 3,
                     "Points": 5, "MemAddr": when, "Author": "someone",
-                    "BadgeName": format!("{id:05}"), "Created": 1, "Modified": 1, "Type": "",
+                    "BadgeName": format!("{id:05}"), "Created": 1, "Modified": 1, "Type": kind,
                 })
             })
             .collect();

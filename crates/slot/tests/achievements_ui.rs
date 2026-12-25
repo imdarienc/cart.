@@ -108,7 +108,7 @@ fn b_turns_the_cart_over_and_back() {
     draw_back(&mut a, 2);
     wait(&mut a, TURN_MS + 30);
 
-    for btn in [Btn::Up, Btn::Y, Btn::Start, Btn::Select, Btn::R1] {
+    for btn in [Btn::Y, Btn::Start, Btn::Select] {
         through(&mut a, btn);
         assert!(a.turned_over(), "{btn:?} took the cart away");
         assert_eq!(a.selected_stem(), Some("Emerald"));
@@ -129,6 +129,21 @@ fn b_turns_the_cart_over_and_back() {
     through(&mut a, Btn::Right);
     a.update(1.0 / 60.0);
     assert_eq!(a.selected_stem(), Some("Fusion"), "the shelf moves again");
+}
+
+#[test]
+fn moving_on_puts_the_cart_back() {
+    let (_d, mut a) = booted();
+    for btn in [Btn::R1, Btn::Down] {
+        through(&mut a, Btn::B);
+        assert!(a.turned_over());
+        through(&mut a, btn);
+        assert!(!a.turned_over(), "{btn:?} left it turned over");
+    }
+    through(&mut a, Btn::B);
+    a.apply(Action::QuickMenu);
+    assert!(!a.turned_over());
+    assert!(a.quick_menu().is_some());
 }
 
 #[test]
@@ -237,6 +252,18 @@ fn signing_in_asks_for_a_name_and_a_password_and_signing_out_forgets_them() {
     assert!(a.account().is_none());
     assert!(Account::load(d.path()).is_none());
     assert_eq!(a.quick_menu(), Some(QuickRow::AchievementsSignIn));
+}
+
+#[test]
+fn a_beaten_game_gets_its_gold_sticker() {
+    let (d, _a) = booted();
+    let mut a = common::app_playing_in(d.path(), "Emerald");
+    let (tell, heard) = std::sync::mpsc::channel();
+    a.set_achievement_news(Some(heard));
+    assert!(!a.play_of(Platform::Gba, "Emerald").beaten);
+    tell.send(slot::cheevos::watch::News::Beaten).unwrap();
+    a.update(1.0 / 60.0);
+    assert!(a.play_of(Platform::Gba, "Emerald").beaten);
 }
 
 struct Script(VecDeque<Vec<RawEvent>>);

@@ -51,6 +51,24 @@ fn a_pokemon_game_under_another_name_is_a_bootleg() {
 }
 
 #[test]
+fn a_card_that_was_never_read_before_shows_its_bootlegs_at_once() {
+    let d = tempfile::tempdir().unwrap();
+    let mut rom = vec![0u8; 0x200];
+    rom[0xac..0xb0].copy_from_slice(b"BPRE");
+    rom[0x134..0x13f].copy_from_slice(b"POKEMON_GLD");
+    for (platform, file) in [
+        (Platform::Gba, "Pokemon Unbound.gba"),
+        (Platform::Gbc, "Pokemon Prism.gbc"),
+    ] {
+        let path = d.path().join(file);
+        std::fs::write(&path, &rom).unwrap();
+        let cart = cart(platform, &path, "");
+        read_for_bootleg(&cart);
+        assert_eq!(bootleg(&cart), Some(Bootleg::Shell), "{file}");
+    }
+}
+
+#[test]
 fn a_folder_or_a_tag_can_say_hack() {
     let hack = |path: &str| bootleg(&cart(Platform::Nes, Path::new(path), "")).is_some();
     assert!(hack("/card/Games/ROM Hacks/Rockman Exhaust.nes"));

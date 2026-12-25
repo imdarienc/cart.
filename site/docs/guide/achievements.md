@@ -29,4 +29,6 @@ Achievements are earned in casual mode, which RetroAchievements also calls softc
 | Tap <kbd>B</kbd> | Turn the cart over, and back again |
 | <kbd>Left</kbd> / <kbd>Right</kbd> | Hold up a sticker and see its name |
 
+Beating a game, by the site's own rules, also puts the [gold sticker](shelf.md#gold-stickers) on the front.
+
 The stickers stay on the card, so you can look at them without Wi-Fi. They are in `Achievements/`, with one file for each game.

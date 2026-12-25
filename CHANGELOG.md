@@ -11,6 +11,12 @@ cart is a fork of [slot](https://github.com/slot-cfw/slot). It starts from slot 
 - The game's title shows while you move along the shelf. Settings → General → Game Titles turns it off.
 - Every added game gets the cartridge of its region: NES or Famicom, both shapes of Super Nintendo, Genesis or Mega Drive, and Game Gear.
 - Fetch Art finds labels for the added systems, from scans of the real cartridges. Running it again replaces labels that an earlier build of cart cut from box art.
+- Settings → Extras is a new page for the fun things below.
+- ROM hacks get bootleg carts: Pokémon hacks come in plastic the games never had, and Super Mario World hacks are a plain cart with the name on masking tape.
+- Super Mario World hacks count your deaths on a second strip of tape.
+- Gold Stickers: hold B on a cart to mark the game beaten, and hold it again to peel the sticker off.
+- Wear & Tear, off by default: carts fade and scuff the more you play them.
+- Blow on Carts, off by default: now and then an NES cart won't start until you blow on it.
 - The name is cart. everywhere: the boot logo, the web page (now at `cart.local`), the settings and the release zip.
 
 ## [1.16.1](https://github.com/slot-cfw/slot/releases/tag/v1.16.1)

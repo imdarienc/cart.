@@ -84,6 +84,7 @@ impl App {
         for one in news {
             match one {
                 News::Unlocked(sticker) => self.say_achievement(sticker.title),
+                News::Beaten => self.beat_seated(),
                 News::SignedOut => {
                     self.sign_out();
                     self.say_achievement(format!("Sign in to {SITE} again"));
@@ -148,6 +149,22 @@ impl App {
         self.turn = Some(CartTurn::new(platform, stem, record));
         self.shelf_mut().release_hold();
         self.play_held = None;
+    }
+
+    /// Whatever moves the shelf or opens the settings puts the cart back first, so that a stray B
+    /// is never in the way.
+    pub(super) fn turn_aside(&mut self, action: Action) {
+        if matches!(
+            action,
+            Action::PreviousShelf
+                | Action::NextShelf
+                | Action::PreviousCollection
+                | Action::NextCollection
+                | Action::GbaDown(Btn::Up | Btn::Down)
+                | Action::QuickMenu
+        ) {
+            self.turn = None;
+        }
     }
 
     pub(super) fn turn_input(&mut self, action: Action) {

@@ -269,7 +269,8 @@ fn a_rewind_does_not_earn_anything_and_a_reset_starts_over() {
         core.run_frame(ButtonMask(0));
         watcher.frame(&core);
     }
-    assert_eq!(news.try_iter().count(), 1);
+    let told = news.try_iter().filter(|n| matches!(n, News::Unlocked(_)));
+    assert_eq!(told.count(), 1);
 }
 
 #[test]
@@ -342,4 +343,32 @@ fn a_game_on_the_emulators_thread_earns_too() {
     wait_for("the unlock", || news.try_recv().is_ok());
     drop(emu);
     wait_for("the site", || site.earned() == [1]);
+}
+
+#[test]
+fn beating_the_game_is_told_once() {
+    let site = FakeSite::start(&[FIVE, (3, "The End", "0xH0010=9")]);
+    let card = Card::new(&site);
+    let (mut core, dial) = Ram::new();
+    let beaten = |news: &Receiver<News>| news.try_iter().filter(|n| *n == News::Beaten).count();
+    {
+        let (mut watcher, news) = card.watch();
+        run_until(&mut watcher, &mut core, "the game", || {
+            card.record().is_some()
+        });
+        assert_eq!(beaten(&news), 0);
+        dial.store(9, Ordering::Relaxed);
+        run_until(&mut watcher, &mut core, "the unlock", || {
+            site.earned() == [3] && card.record().is_some_and(|r| r.beaten)
+        });
+        assert_eq!(beaten(&news), 1);
+    }
+    dial.store(0, Ordering::Relaxed);
+    let (mut watcher, news) = card.watch();
+    for _ in 0..300 {
+        core.run_frame(ButtonMask(0));
+        watcher.frame(&core);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(beaten(&news), 0, "a sticker taken off would come back");
 }

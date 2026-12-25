@@ -17,6 +17,8 @@ const RETRY_MAX: Duration = Duration::from_secs(300);
 #[derive(Debug, Clone, PartialEq)]
 pub enum News {
     Unlocked(Sticker),
+    /// The site counts the game as beaten, and did not when it was last played here.
+    Beaten,
     SignedOut,
 }
 
@@ -45,6 +47,7 @@ pub struct Watcher {
     /// Whether the game has run a frame. Some cores have no memory to show before that, and the
     /// library drops the achievements it cannot read when the game is loaded.
     ran: bool,
+    beaten: bool,
     unreached: bool,
     retry: Option<Instant>,
     wait: Duration,
@@ -54,6 +57,7 @@ impl Watcher {
     pub fn start(game: Watched) -> Option<(Watcher, Receiver<News>)> {
         let console = super::console(game.platform)?;
         let client = Client::new(game.host.as_deref())?;
+        let last = Record::load(&game.root, game.platform, &game.stem);
         let (ask, answers) = site::start(
             game.root,
             game.host,
@@ -74,6 +78,7 @@ impl Watcher {
             memory: None,
             hash: None,
             ran: false,
+            beaten: last.is_some_and(|r| r.beaten),
             unreached: false,
             retry: None,
             wait: RETRY,
@@ -171,6 +176,9 @@ impl Watcher {
             return;
         };
         let beaten = self.client.beaten();
+        if beaten && !std::mem::replace(&mut self.beaten, beaten) {
+            let _ = self.news.send(News::Beaten);
+        }
         let record = Record::new(game, beaten, self.client.achievements());
         let _ = self.ask.send(Ask::Record(record));
     }

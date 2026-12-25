@@ -1407,6 +1407,8 @@ impl App {
         app.restock_all_games();
         app.restock_collections();
         app.read_plays();
+        // Nothing is drawn yet, so nothing drawn is out of date.
+        app.core_stale = false;
         if let Some((at, i)) = app.remembered_seat() {
             app.shelf_at = at;
             app.shelves[at].1.select(i);
@@ -3992,7 +3994,6 @@ impl App {
             || self.shutting_down();
         let shelf = matches!(self.phase, Phase::Shelf)
             && self.core_picker.is_none()
-            && self.turn.is_none()
             && !self.repair_prompt
             && self.reset_prompt.is_none()
             && self.studio.is_none()
@@ -4734,6 +4735,9 @@ impl App {
 
     pub fn apply(&mut self, action: Action) {
         self.track_held_dir(action);
+        if !matches!(action, Action::GbaDown(Btn::B) | Action::GbaUp(_)) {
+            self.drop_b();
+        }
         match action {
             Action::LidClose => return self.doze(),
             Action::LidOpen => return self.wake(),
@@ -4854,6 +4858,7 @@ impl App {
             if matches!(action, Action::GbaDown(_)) {
                 self.leaving = None;
             }
+            self.turn_aside(action);
             match action {
                 _ if self.turn.is_some() => {}
                 Action::GbaDown(Btn::Y) if self.edit.is_none() => self.press = Some((Btn::Y, now)),
@@ -4927,7 +4932,9 @@ impl App {
                 Action::GbaDown(Btn::B) => self.b_held = Some(now),
                 Action::GbaUp(Btn::B) => {
                     // Still set here means B was tapped, not held.
-                    if self.b_held.take().is_some() {
+                    let tapped = self.b_held.is_some();
+                    self.drop_b();
+                    if tapped {
                         self.turn_over();
                     }
                 }

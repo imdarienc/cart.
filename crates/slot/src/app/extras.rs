@@ -8,7 +8,7 @@ use super::{
     draw_empty_slot, App, Btn, Millis, Phase, Platform, Sfx, SlotState, EJECT_S, INSERT_S,
     SEATED_AT,
 };
-use slot_input::Action;
+use slot_input::{Action, Context};
 
 /// How long B is held to stick or peel the gold sticker.
 pub const STICKER_HOLD_MS: Millis = 600;
@@ -127,20 +127,24 @@ impl App {
         let Some(at) = self.b_held else {
             return;
         };
-        if !self.on_shelf()
-            || self.edit.is_some()
-            || self.turned_over()
-            || !self.state.gold_stickers
-        {
-            self.b_held = self.b_held.filter(|_| self.on_shelf());
+        if self.input_context() != Context::Shelf || self.edit.is_some() {
+            self.drop_b();
+            return;
+        }
+        if self.turned_over() || !self.state.gold_stickers {
             return;
         }
         if self.now().saturating_sub(at) < STICKER_HOLD_MS {
             return;
         }
-        self.b_held = None;
-        self.press = None;
+        self.drop_b();
         self.toggle_beaten();
+    }
+
+    /// Forgets that B is down, so that letting go of it does nothing.
+    pub(super) fn drop_b(&mut self) {
+        self.b_held = None;
+        self.press = self.press.filter(|(btn, _)| *btn != Btn::B);
     }
 
     fn toggle_beaten(&mut self) {
@@ -157,6 +161,16 @@ impl App {
         self.unsaved_plays = true;
         self.save_plays();
         self.remark();
+    }
+
+    /// Gives the game in the slot its gold sticker.
+    pub(super) fn beat_seated(&mut self) {
+        if let Some((platform, stem)) = self.seated_id() {
+            self.plays.entry(platform, &stem).beaten = true;
+            self.unsaved_plays = true;
+            self.save_plays();
+            self.remark();
+        }
     }
 
     /// Decides the next NES cart's fate instead of leaving it to chance.
@@ -367,7 +381,7 @@ impl App {
 
     /// The cart held up over the slot, shivering at each puff with the dust leaving its contacts.
     fn draw_blown(&self, puffs: u8, since: Millis, out: &mut Vec<Draw>) {
-        const MOTES: u32 = 26;
+        const MOTES: u32 = 48;
         let shelf = self.shelf();
         let Some(cart) = shelf.carts.get(shelf.index) else {
             return;
@@ -396,13 +410,16 @@ impl App {
         let blown = p * 1.25;
         for n in (0..MOTES).filter(|_| blown < 1.0) {
             let r = |k: u32| {
-                let h = (n * 7 + k + u32::from(puffs) * 131).wrapping_mul(0x9e37_79b9);
+                let mut h = n * 7 + k + u32::from(puffs) * 1031;
+                for m in [0x9e37_79b9, 0x85eb_ca6b, 0xc2b2_ae35] {
+                    h = (h ^ h >> 15).wrapping_mul(m);
+                }
                 (h >> 16) as f32 / 65535.0
             };
-            let fast = 60.0 + 190.0 * r(1);
+            let fast = 30.0 + 200.0 * r(1);
             let side = if r(0) < 0.5 { -1.0 } else { 1.0 };
             let ease = 1.0 - (1.0 - blown).powi(2);
-            let size = (2.0 + 3.0 * r(3)).round();
+            let size = (2.0 + 4.0 * r(3) * r(5)).round();
             out.push(Draw::Rect {
                 x: (x + w * (0.2 + 0.6 * r(4)) + side * fast * ease).round(),
                 y: (y + h - 4.0 + (r(2) * 56.0 - 22.0) * ease + 26.0 * blown * blown).round(),

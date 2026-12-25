@@ -78,6 +78,7 @@ fn the_main_menu_has_no_screen_row_since_its_settings_are_shortcuts() {
         shown(&a, &QuickRow::MAIN),
         [
             QuickRow::General,
+            QuickRow::Extras,
             QuickRow::Controls,
             QuickRow::Network,
             QuickRow::About,
