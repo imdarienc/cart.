@@ -27,6 +27,7 @@ fn android_shows_general_controls_tools_and_about() {
         QuickRow::General.shown(&hidden),
         [
             QuickRow::General,
+            QuickRow::Extras,
             QuickRow::Controls,
             QuickRow::Network,
             QuickRow::About
@@ -449,6 +450,7 @@ fn android_puts_apps_between_tools_and_about() {
         QuickRow::General.shown(&a.hidden_rows()),
         [
             QuickRow::General,
+            QuickRow::Extras,
             QuickRow::Controls,
             QuickRow::Network,
             QuickRow::Apps,

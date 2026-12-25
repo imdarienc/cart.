@@ -29,6 +29,7 @@ fn cart_with_label(root: &Path, rgb: [u8; 3]) -> Cart {
         code: String::new(),
         shell: None,
         tags: Vec::new(),
+        marks: Default::default(),
     }
 }
 

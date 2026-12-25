@@ -7,6 +7,7 @@ macro_rules! eprintln {
 
 mod atomic;
 mod bindings;
+mod bootleg;
 pub mod cart_shell;
 mod collections;
 mod config;
@@ -18,10 +19,12 @@ mod guides;
 pub mod header_index;
 pub mod ini;
 mod lock_on;
+mod marks;
 #[cfg(feature = "nds")]
 mod nds_header;
 pub mod overlay;
 mod platform;
+mod plays;
 mod region;
 mod ring;
 mod scan;
@@ -36,6 +39,7 @@ pub use bindings::{
     Binding, CarouselAction, CarouselKeys, Controls, Device, GameButton, Modifier, Shortcut,
     ShortcutKeys, COLLECTION_ACTIONS, SHELF_ACTIONS,
 };
+pub use bootleg::{bootleg, counts_deaths, read_for_bootleg, Bootleg};
 pub use cart_shell::{Outline, ShellChoice, ShellFinish, CART_SHELL_FILE, LABELS_SHELL_FILE};
 pub use collections::{
     delete_collection, name_ok, read_collections, write_collection, write_order, Collection,
@@ -52,10 +56,12 @@ pub use guides::{
     GUIDE_SPOTS_FILE,
 };
 pub use lock_on::{lock_ons, takes_lock_on, LockOn, Top, CHIP_FILE};
+pub use marks::{Marks, WEAR_MAX};
 #[cfg(feature = "nds")]
 pub use nds_header::{read_banner, NdsBanner};
 pub use overlay::{overlay_entries, OverlayEntry, OverlayPart};
 pub use platform::Platform;
+pub use plays::{Play, Plays, PLAYS_FILE};
 pub use region::{region, Region};
 pub use ring::{is_stamp, StateEntry, StateRing, RING_MAX};
 pub use scan::{

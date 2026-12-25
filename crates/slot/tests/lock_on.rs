@@ -237,3 +237,47 @@ fn an_ejected_pair_saves_under_its_own_names_and_comes_apart() {
     assert_eq!(ring(&format!("{SK} + {S3}")).map(|s| s.len()), Some(1024));
     assert_eq!(ring(SK), None, "the pair's state is not Sonic & Knuckles'");
 }
+
+#[test]
+fn the_pair_comes_apart_after_a_play_that_wears_it_and_b_marks_nothing_while_the_lid_is_open() {
+    let d = card(
+        &[S3],
+        SlotState {
+            wear_tear: true,
+            ..Default::default()
+        },
+    );
+    let mut plays = slot_store::Plays::default();
+    for stem in [SK, S3] {
+        plays.entry(Platform::Genesis, stem).seconds = 30 * 60 - 1;
+    }
+    plays.write(d.path()).unwrap();
+    let mut p = Pass::boot(d.path());
+    while p.session.app().selected_cart().unwrap().stem != SK {
+        p.tap(Btn::Right);
+    }
+    p.tap(Btn::A);
+    assert!(p.open());
+    let beaten = |p: &Pass| p.session.app().play_of(Platform::Genesis, SK).beaten;
+    p.step([RawEvent::Down(Btn::Left)]);
+    p.step([RawEvent::Up(Btn::Left)]);
+    p.wait(700);
+    p.step([RawEvent::Down(Btn::B)]);
+    p.wait(1500);
+    p.step([RawEvent::Up(Btn::B)]);
+    assert!(!beaten(&p), "B closed the lid and marked the game too");
+    p.tap(Btn::A);
+    p.tap(Btn::A);
+    p.wait(3000);
+    let app = p.session.app_mut();
+    app.set_snapshot(StubSnapshot::boxed());
+    app.on_core_ready();
+    p.wait(3000);
+    assert_eq!(p.top(), Some(S3));
+    p.session.app_mut().apply(slot_input::Action::Eject);
+    p.wait(6000);
+    let app = p.session.app();
+    assert_eq!(app.selected_cart().unwrap().marks.wear, 1);
+    assert!(app.lock_scene().is_none() && app.locked().is_none());
+    assert!(matches!(app.phase(), Phase::Shelf));
+}

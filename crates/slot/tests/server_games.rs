@@ -581,6 +581,7 @@ fn art_upload_over_a_label_learned_at_boot_shows_the_new_label() {
         code: String::new(),
         shell: None,
         tags: Vec::new(),
+        marks: Default::default(),
     };
     assert_eq!(
         &slot::label_cache::label_art(root, &cart).unwrap()[..3],

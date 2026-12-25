@@ -111,6 +111,10 @@ pub trait RetroCore: Send {
     fn unserialize(&mut self, data: &[u8]) -> Result<(), CoreError>;
     fn save_ram(&self) -> Option<Vec<u8>>;
     fn load_save_ram(&mut self, data: &[u8]) -> Result<(), CoreError>;
+    /// The console's own work RAM, as the core keeps it.
+    fn work_ram(&self) -> Option<&[u8]> {
+        None
+    }
     fn av_info(&self) -> AvInfo;
     fn rumble(&self) -> Rumble {
         Rumble::default()

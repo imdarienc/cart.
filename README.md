@@ -65,6 +65,19 @@ The one it came in. cart reads the region from the file name, such as `(USA)`, `
 
 **Fetch Art** finds the labels. Game Boy art comes from slot's art server. Labels for the added systems are scans of the real cartridges from [floppy-art](https://github.com/Mikasway/floppy-art), or the box from the [libretro thumbnails](https://github.com/libretro-thumbnails) when there is no scan. They are found by the game's checksum and then by its file name.
 
+## Extras
+
+Settings → Extras has the things that are only there for fun.
+
+| Row            | Starts | What it does                                                                                                       |
+|----------------|--------|--------------------------------------------------------------------------------------------------------------------|
+| Bootleg Carts  | On     | ROM hacks look like bootlegs. Super Mario World hacks get masking tape, with a count of your deaths.               |
+| Gold Stickers  | On     | Hold B on a cart to mark the game beaten. Hold it again to peel the sticker off.                                   |
+| Wear & Tear    | Off    | Carts fade and scuff the more you play them.                                                                       |
+| Blow on Carts  | Off    | Now and then an NES cart won't start until you blow on it.                                                         |
+
+The [shelf guide](site/docs/guide/shelf.md#extras) has the details.
+
 ---
 
 # Supported Devices

@@ -736,6 +736,7 @@ fn cartridges() -> [(&'static str, Cart); 2] {
                 shell: None,
                 title: "POKEMON EMER".into(),
                 tags: Vec::new(),
+                marks: Default::default(),
             },
         ),
         (
@@ -750,6 +751,7 @@ fn cartridges() -> [(&'static str, Cart); 2] {
                 shell: None,
                 title: "TETRIS".into(),
                 tags: Vec::new(),
+                marks: Default::default(),
             },
         ),
     ]

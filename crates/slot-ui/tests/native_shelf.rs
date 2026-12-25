@@ -16,6 +16,7 @@ fn carts(stems: &[&str]) -> Vec<Cart> {
             shell: None,
             title: stem.to_uppercase(),
             tags: Vec::new(),
+            marks: Default::default(),
         })
         .collect()
 }

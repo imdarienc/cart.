@@ -116,6 +116,8 @@ struct Shared {
     locked: AtomicBool,
     present_ns: AtomicU64,
     requested: AtomicBool,
+    counting: AtomicBool,
+    deaths: AtomicU32,
     clock: Mutex<Clock>,
     clocked: Condvar,
 }
@@ -220,6 +222,8 @@ impl EmuHandle {
             locked: AtomicBool::new(false),
             present_ns: AtomicU64::new(PRESENT.as_nanos() as u64),
             requested: AtomicBool::new(false),
+            counting: AtomicBool::new(false),
+            deaths: AtomicU32::new(0),
             clock: Mutex::new(Clock::default()),
             clocked: Condvar::new(),
         });
@@ -416,6 +420,16 @@ impl EmuHandle {
 
     pub fn ff_sound(&self) -> bool {
         self.shared.ff_sound.load(Ordering::Relaxed)
+    }
+
+    /// Counts deaths from now on, in a game `slot_store::counts_deaths` says it can.
+    pub fn count_deaths(&self) {
+        self.shared.counting.store(true, Ordering::Relaxed);
+    }
+
+    /// The deaths since this was last asked.
+    pub fn take_deaths(&self) -> u32 {
+        self.shared.deaths.swap(0, Ordering::Relaxed)
     }
 
     pub fn set_rewinding(&self, on: bool) {
@@ -661,6 +675,8 @@ impl Worker {
         let mut cable_wait = Duration::ZERO;
         let mut ff = (0u32, 0u32, Duration::ZERO, Instant::now());
         let mut owed = 0u32;
+        let mut tally = crate::tally::Tally::default();
+        let mut cuts = 0;
         while !self.shared.stop.load(Ordering::Relaxed) {
             for cmd in self.cmds.try_iter() {
                 self.apply(cmd, core.as_mut(), &mut transport, &mut cable, &link);
@@ -749,6 +765,11 @@ impl Worker {
             if speed != Speed::Fast {
                 owed = 0;
             }
+            let cut = self.shared.cuts.load(Ordering::Relaxed);
+            if rewinding || cut != cuts {
+                cuts = cut;
+                tally.jumped();
+            }
             if rewinding {
                 if let Some(state) = rewind.pop() {
                     if let Err(e) = core.unserialize(&state) {
@@ -825,6 +846,11 @@ impl Worker {
                             }
                         }
                         None => core.run_frame(input),
+                    }
+                    if self.shared.counting.load(Ordering::Relaxed)
+                        && core.work_ram().is_some_and(|ram| tally.died(ram))
+                    {
+                        self.shared.deaths.fetch_add(1, Ordering::Relaxed);
                     }
                     let took = frame_began.elapsed();
                     if last {

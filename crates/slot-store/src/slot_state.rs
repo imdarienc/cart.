@@ -250,6 +250,11 @@ pub struct SlotState {
     /// Whether the shelf shows the title of the game in front as it moves, or only the letter
     /// it jumped to.
     pub game_titles: bool,
+    /// The rows of the Extras page.
+    pub bootleg_carts: bool,
+    pub gold_stickers: bool,
+    pub wear_tear: bool,
+    pub blow_cart: bool,
     pub collection: Option<String>,
     pub gba_video: bool,
 }
@@ -416,6 +421,10 @@ impl Default for SlotState {
             shelf_cart: None,
             shelf_mode: ShelfMode::All,
             game_titles: true,
+            bootleg_carts: true,
+            gold_stickers: true,
+            wear_tear: false,
+            blow_cart: false,
             collection: None,
             gba_video: false,
         }
@@ -529,6 +538,10 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     text.push_str(&format!("shelf_mode={}\n", s.shelf_mode.key()));
     text.push_str(&format!("game_titles={}\n", s.game_titles as u8));
     text.push_str(&format!(
+        "bootleg_carts={}\ngold_stickers={}\nwear_tear={}\nblow_cart={}\n",
+        s.bootleg_carts as u8, s.gold_stickers as u8, s.wear_tear as u8, s.blow_cart as u8
+    ));
+    text.push_str(&format!(
         "collection={}\n",
         s.collection.as_deref().unwrap_or("")
     ));
@@ -576,6 +589,10 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut shelf_cart = None;
     let mut shelf_mode = None;
     let mut game_titles = None;
+    let mut bootleg_carts = None;
+    let mut gold_stickers = None;
+    let mut wear_tear = None;
+    let mut blow_cart = None;
     let mut collection = None;
     let mut gba_video = None;
     for line in text.lines().filter(|l| !l.is_empty()) {
@@ -617,6 +634,10 @@ fn parse(text: &str) -> Option<SlotState> {
             "shelf" => shelf = Some(value.to_string()).filter(|v| !v.is_empty()),
             "shelf_cart" => shelf_cart = recent_value(value),
             "game_titles" => game_titles = flag(value),
+            "bootleg_carts" => bootleg_carts = flag(value),
+            "gold_stickers" => gold_stickers = flag(value),
+            "wear_tear" => wear_tear = flag(value),
+            "blow_cart" => blow_cart = flag(value),
             "shelf_mode" => shelf_mode = ShelfMode::parse(value),
             "collection" => collection = Some(value.to_string()).filter(|v| !v.is_empty()),
             "gba_video" => gba_video = flag(value),
@@ -673,6 +694,10 @@ fn parse(text: &str) -> Option<SlotState> {
         shelf,
         shelf_cart,
         game_titles: game_titles.unwrap_or(fallback.game_titles),
+        bootleg_carts: bootleg_carts.unwrap_or(fallback.bootleg_carts),
+        gold_stickers: gold_stickers.unwrap_or(fallback.gold_stickers),
+        wear_tear: wear_tear.unwrap_or(fallback.wear_tear),
+        blow_cart: blow_cart.unwrap_or(fallback.blow_cart),
         shelf_mode: shelf_mode.unwrap_or(fallback.shelf_mode),
         collection,
         gba_video: gba_video.unwrap_or(false),

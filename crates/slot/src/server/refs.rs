@@ -19,6 +19,7 @@ pub fn carry(
 ) {
     lists(root, platform, stem, Some(new_stem));
     shells(root, stem, Some(new_stem));
+    plays(root, platform, stem, Some(new_stem));
     if let Some(g) = guide {
         guide_spot(root, platform, g.from, Some(g.to));
     }
@@ -27,6 +28,7 @@ pub fn carry(
 pub fn drop_all(root: &Path, platform: Platform, stem: &str, guide: Option<&str>) {
     lists(root, platform, stem, None);
     shells(root, stem, None);
+    plays(root, platform, stem, None);
     if let Some(g) = guide {
         guide_spot(root, platform, g, None);
     }
@@ -161,5 +163,12 @@ fn lists(root: &Path, platform: Platform, stem: &str, to: Option<&str>) {
     );
     if before != after {
         let _ = write_slot_state(root, &state);
+    }
+}
+
+fn plays(root: &Path, platform: Platform, stem: &str, to: Option<&str>) {
+    let mut plays = slot_store::Plays::read(root);
+    if plays.carry(platform, stem, to) {
+        let _ = plays.write(root);
     }
 }

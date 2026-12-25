@@ -733,6 +733,10 @@ impl RetroCore for LibretroCore {
         Some(sav)
     }
 
+    fn work_ram(&self) -> Option<&[u8]> {
+        self.memory(MEMORY_SYSTEM_RAM)
+    }
+
     fn load_save_ram(&mut self, data: &[u8]) -> Result<(), CoreError> {
         let fill = self.erased_save;
         let Some(ram) = self.memory_mut(MEMORY_SAVE_RAM) else {

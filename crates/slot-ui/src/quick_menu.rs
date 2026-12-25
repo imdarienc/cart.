@@ -104,10 +104,15 @@ pub enum QuickRow {
     Overlay,
     Apps,
     GameTitles,
+    Extras,
+    BootlegCarts,
+    GoldStickers,
+    WearTear,
+    BlowCart,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 93 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 98 + cfg!(feature = "nds") as usize] = [
         QuickRow::Screen,
         QuickRow::DateTime,
         QuickRow::About,
@@ -203,10 +208,16 @@ impl QuickRow {
         QuickRow::Overlay,
         QuickRow::Apps,
         QuickRow::GameTitles,
+        QuickRow::Extras,
+        QuickRow::BootlegCarts,
+        QuickRow::GoldStickers,
+        QuickRow::WearTear,
+        QuickRow::BlowCart,
     ];
 
-    pub const MAIN: [QuickRow; 6] = [
+    pub const MAIN: [QuickRow; 7] = [
         QuickRow::General,
+        QuickRow::Extras,
         QuickRow::Controls,
         QuickRow::Screen,
         QuickRow::Network,
@@ -223,6 +234,14 @@ impl QuickRow {
         QuickRow::GameTitles,
         QuickRow::Wifi,
         QuickRow::DateTime,
+    ];
+
+    /// What the carts themselves get up to, each with a line under the page saying what it does.
+    pub const EXTRAS: [QuickRow; 4] = [
+        QuickRow::BootlegCarts,
+        QuickRow::GoldStickers,
+        QuickRow::WearTear,
+        QuickRow::BlowCart,
     ];
 
     pub const WIFI: [QuickRow; 2] = [QuickRow::WifiPower, QuickRow::Networks];
@@ -377,6 +396,10 @@ impl QuickRow {
             | QuickRow::ShelfMode
             | QuickRow::Wifi
             | QuickRow::DateTime => &QuickRow::GENERAL,
+            QuickRow::BootlegCarts
+            | QuickRow::GoldStickers
+            | QuickRow::WearTear
+            | QuickRow::BlowCart => &QuickRow::EXTRAS,
             QuickRow::WifiPower | QuickRow::Networks => &QuickRow::WIFI,
             QuickRow::FetchArt | QuickRow::Romm | QuickRow::Server | QuickRow::CheckUpdates => {
                 &QuickRow::NETWORK
@@ -427,6 +450,7 @@ impl QuickRow {
             QuickRow::GameUp => Some(QuickRow::ControlsInGame),
             QuickRow::ScSave => Some(QuickRow::Shortcuts),
             QuickRow::Theme => Some(QuickRow::General),
+            QuickRow::BootlegCarts => Some(QuickRow::Extras),
             QuickRow::Server => Some(QuickRow::Network),
             QuickRow::RommProtocol => Some(QuickRow::Romm),
             QuickRow::WifiPower => Some(QuickRow::Wifi),
@@ -455,6 +479,7 @@ impl QuickRow {
             QuickRow::Settings => Some(QuickRow::PLAY_SCREEN[0]),
             QuickRow::Shortcuts => Some(QuickRow::SHORTCUTS[0]),
             QuickRow::General => Some(QuickRow::GENERAL[0]),
+            QuickRow::Extras => Some(QuickRow::EXTRAS[0]),
             QuickRow::Network => Some(QuickRow::NETWORK[0]),
             QuickRow::Romm => Some(QuickRow::ROMM[0]),
             QuickRow::Wifi => Some(QuickRow::WIFI[0]),
@@ -579,7 +604,23 @@ impl QuickRow {
             QuickRow::ScreenGb => "Game Boy",
             QuickRow::Overlay => "Overlay",
             QuickRow::Apps => "Apps",
+            QuickRow::Extras => "Extras",
+            QuickRow::BootlegCarts => "Bootleg Carts",
+            QuickRow::GoldStickers => "Gold Stickers",
+            QuickRow::WearTear => "Wear & Tear",
+            QuickRow::BlowCart => "Blow on Carts",
         }
+    }
+
+    /// The line under the Extras page that says what a row does.
+    pub fn note(self) -> Option<&'static str> {
+        Some(match self {
+            QuickRow::BootlegCarts => "ROM hacks look like the bootlegs they are.",
+            QuickRow::GoldStickers => "Hold B on a cart to mark the game beaten.",
+            QuickRow::WearTear => "Carts fade and scuff the more you play them.",
+            QuickRow::BlowCart => "NES carts sometimes need a good blow to start.",
+            _ => return None,
+        })
     }
 
     pub fn opens(self) -> bool {
@@ -603,6 +644,7 @@ impl QuickRow {
                 | QuickRow::Settings
                 | QuickRow::ExitGame
                 | QuickRow::General
+                | QuickRow::Extras
                 | QuickRow::Controls
                 | QuickRow::ControlsShelf
                 | QuickRow::ControlsCollections
@@ -1319,7 +1361,8 @@ pub struct QuickMenuFaces {
     pub values: Vec<[(TexId, u32, u32); 2]>,
     pub legend: [(TexId, u32); 8],
     pub legend_light: [(TexId, u32); 8],
-    pub descriptions: [(TexId, u32, u32); 2],
+    /// The two for the pages of buttons, then one for each row of Extras.
+    pub descriptions: Vec<(TexId, u32, u32)>,
 }
 
 pub struct QuickMenu<'a> {

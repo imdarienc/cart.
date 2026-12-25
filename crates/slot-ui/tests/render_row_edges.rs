@@ -28,6 +28,7 @@ fn shelf_with(n: usize) -> Shelf {
                 shell: None,
                 title: format!("GAME {i}"),
                 tags: Vec::new(),
+                marks: Default::default(),
             })
             .collect(),
     )

@@ -145,6 +145,7 @@ mod tests {
             code: String::new(),
             shell: None,
             tags: Vec::new(),
+            marks: Default::default(),
         }
     }
 

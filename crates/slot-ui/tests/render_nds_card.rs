@@ -32,6 +32,7 @@ fn ds_cart(dir: &std::path::Path, label: Option<std::path::PathBuf>) -> Cart {
         code: String::new(),
         shell: None,
         tags: Vec::new(),
+        marks: Default::default(),
     }
 }
 

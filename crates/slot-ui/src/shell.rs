@@ -100,6 +100,9 @@ pub fn shell_for(cart: &Cart) -> Shell {
     if let Some(shell) = chosen_shell(cart) {
         return shell;
     }
+    if let Some(shell) = bootleg_shell(cart) {
+        return shell;
+    }
     match cart.platform {
         Platform::Gba | Platform::Gbav => gba_shell_for(&gba_code(cart)),
         #[cfg(feature = "nds")]
@@ -115,6 +118,9 @@ pub fn indexed_shell(cart: &Cart) -> Option<Shell> {
     if let Some(shell) = chosen_shell(cart) {
         return Some(shell);
     }
+    if let Some(shell) = bootleg_shell(cart) {
+        return Some(shell);
+    }
     match cart.platform {
         Platform::Gba | Platform::Gbav => match cart.code.is_empty() {
             false => Some(gba_shell_for(&cart.code)),
@@ -128,6 +134,30 @@ pub fn indexed_shell(cart: &Cart) -> Option<Shell> {
         Platform::Gb | Platform::Gbc => slot_store::header_index::peek_gb_header(&cart.rom)
             .map(|h| gb_shell_from(h.as_ref(), &cart.rom)),
     }
+}
+
+/// Plastic no game here was sold in.
+const BOOTLEG_SHELLS: [[u8; 3]; 8] = [
+    [0xd8, 0x3f, 0x8f],
+    [0x7f, 0xc2, 0x2f],
+    [0xe8, 0x7c, 0x1e],
+    [0x6d, 0x3f, 0xb8],
+    [0x1f, 0xa8, 0x9a],
+    [0xc9, 0xb0, 0x2c],
+    [0x8a, 0x3a, 0x2c],
+    [0x58, 0x8f, 0xd6],
+];
+
+/// The odd plastic of a hack, picked by its name so that it keeps it.
+fn bootleg_shell(cart: &Cart) -> Option<Shell> {
+    let hack = cart.marks.bootlegs && slot_store::bootleg(cart) == Some(slot_store::Bootleg::Shell);
+    hack.then(|| {
+        let at = crate::hand::fnv(&cart.stem) >> 7;
+        shell(
+            BOOTLEG_SHELLS[at as usize % BOOTLEG_SHELLS.len()],
+            Finish::Solid,
+        )
+    })
 }
 
 const NES_SHELL: Shell = shell([0x96, 0x95, 0x91], Finish::Solid);
@@ -392,6 +422,7 @@ mod tests {
                 finish: ShellFinish::Solid,
             }),
             tags: Vec::new(),
+            marks: Default::default(),
         };
         let sample = |cart: &Cart, x: u32, y: u32| {
             let f = crate::cart::cart_face(cart);
