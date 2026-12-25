@@ -1378,6 +1378,8 @@ impl App {
         app.restock_all_games();
         app.restock_collections();
         app.read_plays();
+        // Nothing is drawn yet, so nothing drawn is out of date.
+        app.core_stale = false;
         if let Some((at, i)) = app.remembered_seat() {
             app.shelf_at = at;
             app.shelves[at].1.select(i);

@@ -301,3 +301,21 @@ fn the_label_studio_opens_on_a_clean_cart() {
     a.apply(Action::SelectTap);
     assert_eq!(a.studio().expect("it opened").cart.marks, Marks::default());
 }
+
+#[test]
+fn the_button_itself_reaches_the_sticker() {
+    let (_d, mut a) = card(|_| {});
+    let mut keys = slot_input::Gestures::new();
+    keys.set_entries(a.binding_table().entries());
+    for ev in [
+        slot_input::RawEvent::Down(Btn::B),
+        slot_input::RawEvent::Up(Btn::B),
+    ] {
+        keys.set_context(a.input_context());
+        for action in keys.feed(ev, a.now()) {
+            a.apply(action);
+        }
+        run(&mut a, 0.8);
+    }
+    assert!(marks(&a).beaten);
+}
