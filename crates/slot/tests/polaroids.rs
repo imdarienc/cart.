@@ -7,6 +7,7 @@ use slot_store::{Cart, Core, Platform, StateRing};
 
 fn app_playing(stem: &str) -> App {
     let mut a = App::new(vec![Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: stem.to_string(),
         rom: format!("Games/GBA/{stem}.gba").into(),

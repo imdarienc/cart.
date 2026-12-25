@@ -31,7 +31,16 @@ States, Screenshots and Guide are hidden while you're [linked](linking.md).
 
 GBA games can use [mGBA](https://mgba.io) or [gpSP](https://github.com/libretro/gpsp). Game Boy and Game Boy Color games can use [Gambatte](https://github.com/libretro/gambatte-libretro) or mGBA. Gambatte is the default on new cards.
 
-On the shelf, press <kbd>START</kbd> on a GBA, GBC or GB cart. It opens to show the circuit board with a chip in one of two sockets. <kbd>Left</kbd> puts it on mGBA, <kbd>Right</kbd> on gpSP or gambatte (GB/C Only). <kbd>A</kbd> saves your choice, <kbd>B</kbd> backs out.
+The added systems have two each. The first is the default:
+
+| System | Left socket | Right socket |
+| --- | --- | --- |
+| NES | FCEUmm | Nestopia |
+| Super Nintendo | Snes9x | Supafaust |
+| Genesis | Genesis Plus GX | PicoDrive |
+| Game Gear | Genesis Plus GX | Gearsystem |
+
+On the shelf, press <kbd>START</kbd> on a cart. It opens to show the circuit board with a chip in one of two sockets. <kbd>Left</kbd> and <kbd>Right</kbd> move the chip. For GBA games mGBA is on the left and gpSP on the right. For GB and GBC games mGBA is on the left and Gambatte on the right. <kbd>A</kbd> saves your choice, <kbd>B</kbd> backs out.
 
 cart remembers the choice per game.
 
@@ -39,6 +48,7 @@ Which should you use?
 
 - mGBA is more accurate but at the expense of using more resources.
 - gpSP is faster but less accurate. It's also the one that does the wireless adapter for Pokémon trading. See [Linking Up](linking.md).
+- For the added systems, stay with the default and try the other one if a game misbehaves.
 - gambatte is extremely popular and accurate for GB/C. Link play is currently not supported in gambatte.
 
 !!! warning "Save states belong to a core"

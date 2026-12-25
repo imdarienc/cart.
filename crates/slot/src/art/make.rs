@@ -67,7 +67,13 @@ pub fn real_label(scan: &[u8], kind: impl Into<CartKind>) -> Option<Vec<u8>> {
     Label::full(&as_png(scan)?, kind).map(|l| l.png())
 }
 
-/// A label for one of the systems Cart adds, which have box art where Slot has label scans.
+/// A label from a scan of the cartridge's own, or `None` if the scan is of another shape: a label
+/// from another part of the world, or a photograph of the whole cartridge.
+pub fn scan_label(scan: &[u8], kind: impl Into<CartKind>) -> Option<Vec<u8>> {
+    Label::scan(&as_png(scan)?, kind).map(|l| l.png())
+}
+
+/// A label for one of the systems Cart adds whose own has no scan, from its box art.
 pub fn box_label(boxed: &[u8], logo: Option<&[u8]>, kind: impl Into<CartKind>) -> Option<Vec<u8>> {
     let logo = logo.and_then(as_png);
     Label::boxed(&as_png(boxed)?, logo.as_deref(), kind).map(|l| l.png())

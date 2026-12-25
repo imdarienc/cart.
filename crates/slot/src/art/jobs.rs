@@ -159,6 +159,37 @@ struct Made {
     label: Vec<u8>,
 }
 
+/// The cartridge's own label if there is a scan of it, and otherwise one made from the box.
+fn added_label(
+    fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, UpdateFail>,
+    entry: &Entry,
+    cart: &Cart,
+) -> Result<Option<Made>, UpdateFail> {
+    if let Some(path) = entry.real.as_ref().filter(|_| entry.real != entry.boxed) {
+        if let Some(picture) = image(fetch, path)? {
+            if let Some(label) = make::scan_label(&picture, cart) {
+                return Ok(Some(Made { picture, label }));
+            }
+        }
+    }
+    let Some(picture) = entry
+        .boxed
+        .as_ref()
+        .map(|p| image(fetch, p))
+        .transpose()?
+        .flatten()
+    else {
+        return Ok(None);
+    };
+    // Only a wide label over a tall box needs the logo as well.
+    let logo = match (&entry.logo, slot_ui::house_label::box_wants_logo(cart)) {
+        (Some(path), true) => image(fetch, path)?,
+        _ => None,
+    };
+    let label = make::box_label(&picture, logo.as_deref(), cart);
+    Ok(label.map(|label| Made { picture, label }))
+}
+
 /// The picture of a kind and the label made from it, or `None` if there is no such picture.
 fn made(
     fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, UpdateFail>,
@@ -166,23 +197,16 @@ fn made(
     kind: Kind,
     cart: &Cart,
 ) -> Result<Option<Made>, UpdateFail> {
+    if kind == Kind::Real && cart.platform.added() {
+        return added_label(fetch, entry, cart);
+    }
     let Some(path) = path_of(entry, kind) else {
         return Ok(None);
     };
     let Some(picture) = image(fetch, path)? else {
         return Ok(None);
     };
-    let label = match kind {
-        Kind::Real if cart.platform.added() => {
-            // Only a wide label over a tall box needs the logo as well.
-            let logo = match (&entry.logo, slot_ui::house_label::box_wants_logo(cart)) {
-                (Some(path), true) => image(fetch, path)?,
-                _ => None,
-            };
-            make::box_label(&picture, logo.as_deref(), cart)
-        }
-        _ => make_one(kind, &picture, entry.look.as_ref(), cart),
-    };
+    let label = make_one(kind, &picture, entry.look.as_ref(), cart);
     Ok(label.map(|label| Made { picture, label }))
 }
 
@@ -299,7 +323,14 @@ pub fn fetch_missing_with(
     emit: &mut dyn FnMut(ArtEvent),
 ) {
     let carts = rom::missing_art(root);
-    let one = |cart| one_cart(root, cart, kind, Write::New, index, fetch);
+    let one = |cart: Cart| {
+        // The ones with a label are here because cart. once cropped it from the box.
+        let write = match cart.label {
+            Some(_) => Write::Replace,
+            None => Write::New,
+        };
+        one_cart(root, cart, kind, write, index, fetch)
+    };
     fetch_each(carts, &one, cancelled, emit);
 }
 

@@ -96,10 +96,9 @@ impl Rig {
     }
 }
 
-fn play(platform: Platform) {
+fn play(platform: Platform, core: Core) {
     let _core = core_lock();
     let games = games(platform);
-    let core = Core::only(platform).expect("an added system has one core");
     let file = slot::core::dylib_name(core);
     let dylib = repo_root().join("vendor").join(&file);
     if games.is_empty() || !dylib.exists() {
@@ -113,11 +112,16 @@ fn play(platform: Platform) {
         return;
     };
     let d = common::tmp_root_with_carts(&[]);
-    let name = platform.dir_name().to_lowercase();
+    let name = format!("{}-{}", platform.dir_name().to_lowercase(), core.as_str());
     for game in &games {
         let to = slot_store::games_dir(d.path(), platform).join(game.file_name().unwrap());
         std::fs::create_dir_all(to.parent().unwrap()).unwrap();
-        std::fs::copy(game, to).expect("copy the game");
+        std::fs::copy(game, &to).expect("copy the game");
+        if games.len() == 1 {
+            // A card with one game goes straight into it.
+            let ext = to.extension().unwrap().to_string_lossy().into_owned();
+            std::fs::copy(game, to.with_file_name(format!("Zz.{ext}"))).expect("copy it again");
+        }
     }
     std::fs::copy(&dylib, d.path().join("System").join(&file)).expect("plant the core");
     clocked(d.path());
@@ -135,9 +139,22 @@ fn play(platform: Platform) {
     rig.shot(&mut c, &format!("{name}-shelf"));
     rig.press(&[Btn::Start]);
     assert!(
-        rig.front.app().core_picker().is_none(),
-        "the core picker opened for a system with one core"
+        rig.front.app().core_picker().is_some(),
+        "the cart did not open to change its core"
     );
+    for step in 0..12 {
+        rig.run(0.05);
+        rig.shot(&mut c, &format!("{name}-open{step:02}"));
+    }
+    if core != Core::pair(platform)[0] {
+        rig.press(&[Btn::Right]);
+        rig.shot(&mut c, &format!("{name}-hop"));
+    }
+    rig.run(0.5);
+    rig.shot(&mut c, &format!("{name}-picked"));
+    rig.press(&[Btn::A]);
+    rig.run(1.0);
+    assert!(rig.front.app().core_picker().is_none(), "it stayed open");
     rig.press(&[Btn::A]);
     rig.shot(&mut c, &format!("{name}-insert"));
     rig.run(0.35);
@@ -196,22 +213,22 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-#[test]
-fn an_nes_game_plays_from_the_shelf() {
-    play(Platform::Nes);
+macro_rules! plays {
+    ($($name:ident: $platform:ident on $core:ident;)*) => {
+        $(#[test]
+        fn $name() {
+            play(Platform::$platform, Core::$core);
+        })*
+    };
 }
 
-#[test]
-fn an_snes_game_plays_from_the_shelf() {
-    play(Platform::Snes);
-}
-
-#[test]
-fn a_genesis_game_plays_from_the_shelf() {
-    play(Platform::Genesis);
-}
-
-#[test]
-fn a_game_gear_game_plays_from_the_shelf() {
-    play(Platform::GameGear);
+plays! {
+    an_nes_game_plays_from_the_shelf: Nes on Fceumm;
+    an_snes_game_plays_from_the_shelf: Snes on Snes9x;
+    a_genesis_game_plays_from_the_shelf: Genesis on GenesisPlusGx;
+    a_game_gear_game_plays_from_the_shelf: GameGear on GenesisPlusGx;
+    an_nes_game_plays_on_its_other_core: Nes on Nestopia;
+    an_snes_game_plays_on_its_other_core: Snes on Supafaust;
+    a_genesis_game_plays_on_its_other_core: Genesis on PicoDrive;
+    a_game_gear_game_plays_on_its_other_core: GameGear on Gearsystem;
 }

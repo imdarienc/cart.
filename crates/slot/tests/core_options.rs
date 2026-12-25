@@ -397,11 +397,11 @@ fn both_cores_declare_a_frame_blending_option() {
 }
 
 fn test_platform(which: Core) -> Platform {
-    if which.runs(Platform::Gba) {
-        Platform::Gba
-    } else {
-        Platform::Gb
-    }
+    let runs = |p: &Platform| which.runs(*p);
+    *Platform::ALL
+        .iter()
+        .find(|p| runs(p))
+        .expect("a system for every core")
 }
 
 #[test]

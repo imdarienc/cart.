@@ -20,6 +20,7 @@ fn cart_with_label(root: &Path, rgb: [u8; 3]) -> Cart {
     let label = root.join("Labels/GBA/Emerald.png");
     label_png(&label, 640, 330, rgb);
     Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: "Emerald".into(),
         rom: root.join("Games/GBA/Emerald.gba"),

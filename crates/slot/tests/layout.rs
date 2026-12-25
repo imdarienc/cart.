@@ -10,6 +10,7 @@ fn app_with_carts(stems: &[&str], panel: (u32, u32)) -> App {
         stems
             .iter()
             .map(|stem| Cart {
+                folder: None,
                 platform: Platform::Gba,
                 stem: (*stem).to_string(),
                 rom: format!("Games/GBA/{stem}.gba").into(),

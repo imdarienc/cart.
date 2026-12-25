@@ -5,6 +5,7 @@ use slot_ui::shell_presets;
 
 fn cart(shell: Option<ShellChoice>) -> Cart {
     Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: "Probe".into(),
         rom: "Games/GBA/Probe.gba".into(),

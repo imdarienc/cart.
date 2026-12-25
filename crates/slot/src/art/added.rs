@@ -1,6 +1,7 @@
 //! Finds cart art for the systems Cart adds. Slot's own art server only knows Game Boy games, so
-//! these come from the libretro-thumbnails repositories, through a table built into the program
-//! (`tools/added_art/index.py` writes it).
+//! these are scans of the cartridges' own labels, from ScreenScraper by way of the floppy-art
+//! repository, and where there is none, box art from the libretro-thumbnails repositories. Both are
+//! found through a table built into the program (`tools/added_art/index.py` writes it).
 
 use std::io::Read;
 use std::sync::OnceLock;
@@ -11,6 +12,10 @@ use super::index::Entry;
 
 const TABLE: &[u8] = include_bytes!("added.tsv.gz");
 const HOST: &str = "https://raw.githubusercontent.com/libretro-thumbnails/";
+
+/// Pinned like the rest.
+const LABELS: &str =
+    "https://raw.githubusercontent.com/Mikasway/floppy-art/478160a5413587ae493a04966f0ce75c679a4371/files/";
 
 /// Pinned, so the names in the table keep naming the same pictures.
 fn repo(platform: Platform) -> Option<&'static str> {
@@ -43,6 +48,7 @@ struct Row<'a> {
     boxed: &'a str,
     logo: &'a str,
     crcs: &'a str,
+    label: &'a str,
 }
 
 fn rows(platform: Platform) -> impl Iterator<Item = Row<'static>> {
@@ -54,6 +60,7 @@ fn rows(platform: Platform) -> impl Iterator<Item = Row<'static>> {
             boxed: f.next()?,
             logo: f.next()?,
             crcs: f.next()?,
+            label: f.next()?,
         })
     })
 }
@@ -65,7 +72,7 @@ pub fn find(platform: Platform, crc: u32, stem: &str) -> Option<Entry> {
     let title = title(stem);
     let row = rows(platform)
         .find(|r| r.crcs.split(' ').any(|c| c == crc))
-        .or_else(|| rows(platform).find(|r| r.name == stem))
+        .or_else(|| rows(platform).find(|r| !stem.is_empty() && r.name == stem))
         .or_else(|| {
             rows(platform)
                 .filter(|r| !title.is_empty() && self::title(r.name) == title)
@@ -80,8 +87,10 @@ pub fn find(platform: Platform, crc: u32, stem: &str) -> Option<Entry> {
         Some(format!("{HOST}{repo}/{folder}/{}.png", escaped(picture)))
     };
     let boxed = url("Named_Boxarts", row.boxed);
+    let label =
+        (!row.label.is_empty()).then(|| format!("{LABELS}{}/{}.webp", &row.label[..2], row.label));
     Some(Entry {
-        real: boxed.clone(),
+        real: label.or_else(|| boxed.clone()),
         logo: url("Named_Logos", row.logo),
         boxed,
         look: None,
@@ -154,7 +163,7 @@ mod tests {
     fn a_game_is_found_by_its_checksum_whatever_the_file_is_called() {
         let e = find(Platform::Snes, 0xB19E_D489, "smw").unwrap();
         assert_eq!(
-            e.real.unwrap(),
+            e.boxed.unwrap(),
             format!(
                 "{HOST}Nintendo_-_Super_Nintendo_Entertainment_System/587755a2d5f9e7d9302b8c3527a74accd5b1efcc/Named_Boxarts/Super%20Mario%20World%20%28USA%29.png"
             )
@@ -193,7 +202,7 @@ mod tests {
             ),
         ] {
             let found = find(platform, 0, stem)
-                .and_then(|e| e.real)
+                .and_then(|e| e.boxed)
                 .unwrap_or_default();
             match want {
                 "" => assert_eq!(found, "", "{stem}"),

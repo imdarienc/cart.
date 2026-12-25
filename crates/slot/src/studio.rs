@@ -207,6 +207,7 @@ impl Studio {
 
     pub fn shaped(&self) -> Cart {
         Cart {
+            folder: None,
             shell: self.shell,
             ..self.cart.clone()
         }

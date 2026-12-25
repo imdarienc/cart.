@@ -1,5 +1,5 @@
 #!/bin/sh
-# Plays one free game in each core Cart adds, from the folder SYSTEM: run.sh SYSTEM
+# Plays one free game in each core Cart adds, and passes a save between each system's two, from the folder SYSTEM: run.sh SYSTEM
 set -eu
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -15,7 +15,15 @@ homebrew snes-games 2329cb432b4cad13aa6a9d2ad0699c771780b378 jetpilotrising.sfc
 homebrew md-games 69799854cb357a252ff5eda173381feb5e81aac5 crazydriver.bin
 python3 "$here/gg_rom.py" "$games/colours.gg"
 
-python3 "$here/play.py" "$system/fceumm_libretro.so" "$games/assimilate.nes"
-python3 "$here/play.py" "$system/snes9x_libretro.so" "$games/jetpilotrising.sfc"
-python3 "$here/play.py" "$system/genesis_plus_gx_libretro.so" "$games/crazydriver.bin"
-python3 "$here/play.py" "$system/genesis_plus_gx_libretro.so" "$games/colours.gg"
+play() {
+	python3 "$here/play.py" "$system/$1_libretro.so" "$games/$2"
+}
+play fceumm assimilate.nes
+play nestopia assimilate.nes
+play snes9x jetpilotrising.sfc
+play supafaust jetpilotrising.sfc
+play genesis_plus_gx crazydriver.bin
+play picodrive crazydriver.bin
+play genesis_plus_gx colours.gg
+play gearsystem colours.gg
+python3 "$here/battery.py" "$system"

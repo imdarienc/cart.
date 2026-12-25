@@ -7,6 +7,7 @@ fn render_board() {
         return;
     };
     let face = board_face(&Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: "Pokemon - Emerald Version (USA, Europe)".into(),
         rom: "Games/GBA/Emerald.gba".into(),

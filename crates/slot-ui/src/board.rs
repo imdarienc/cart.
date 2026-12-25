@@ -80,14 +80,13 @@ fn marking_face(title: &[String]) -> CartFace {
 }
 
 pub fn board_face(cart: &Cart) -> CartFace {
-    if let Some(shell) = gb_shell_of(cart) {
-        return gb_backing(bitmaps::gb_board_empty(), shell);
-    }
-    let mut face = CartFace {
-        rgba: bitmaps::board().to_vec(),
-        w: BOARD_W,
-        h: BOARD_H,
+    let mut face = match gb_shell_of(cart) {
+        Some(shell) => gb_backing(bitmaps::pak_board(shell), shell),
+        None => bare_board_face(),
     };
+    if (face.w, face.h) != (BOARD_W, BOARD_H) {
+        return face;
+    }
     over(&mut face, &rom_marking_face(&cart.stem), ROM_X, ROM_Y);
     face
 }
@@ -237,6 +236,7 @@ pub const SHADOW_H: u32 = 12;
 
 const NAME_PX: f32 = 17.0;
 const NAME_MIN_PX: f32 = 8.0;
+const NAME_PAIR_PX: f32 = 12.0;
 const SOCKET_INK: [u8; 3] = [0xee, 0xf5, 0xe6];
 const CHIP_INK: [u8; 3] = [0xf2, 0xf2, 0xf2];
 
@@ -273,8 +273,13 @@ pub fn shelf_cart_at(canvas: Canvas, x: f32, scale: f32) -> Placed {
     }
 }
 
+/// Whether a cart opens as the GBA cart does, which the added systems' wide ones do too.
+fn on_gba_canvas(shell: Option<GbShell>) -> bool {
+    shell.is_none_or(GbShell::wide)
+}
+
 pub fn shelf_cart_shaped(canvas: Canvas, shell: Option<GbShell>, x: f32, scale: f32) -> Placed {
-    if shell.is_none() {
+    if on_gba_canvas(shell) {
         return shelf_cart_at(canvas, x, scale);
     }
     let (w, h) = (GB_CART_W as f32 * scale, GB_CART_H as f32 * scale);
@@ -298,7 +303,7 @@ pub fn board_from_shaped(
     shelf: Placed,
     progress: f32,
 ) -> Placed {
-    if shell.is_none() {
+    if on_gba_canvas(shell) {
         return board_from(canvas, shelf, progress);
     }
     let w = GB_BOARD_REST_H * GB_CART_W as f32 / GB_CART_H as f32;
@@ -317,7 +322,7 @@ pub fn lid_from_shaped(
     shelf: Placed,
     progress: f32,
 ) -> (Placed, f32) {
-    if shell.is_none() {
+    if on_gba_canvas(shell) {
         return lid_from(canvas, shelf, progress);
     }
     let slid = Placed {
@@ -362,6 +367,13 @@ pub const GBA_SEATS: Seats = Seats {
     bitmap_w: BOARD_W as f32,
 };
 
+/// The added systems' wide boards, whose sockets stand a little closer to the ROM.
+pub const WIDE_SEATS: Seats = Seats {
+    socket_u: [SOCKET_U[0] - 0.8, SOCKET_U[1] - 16.8],
+    chip_u: [CHIP_U[0] - 0.8, CHIP_U[1] - 16.8],
+    ..GBA_SEATS
+};
+
 const GB_UNIT: f32 = BOARD_W as f32 / UNITS_W;
 
 const GB_FOOT_U: [f32; 2] = [70.0 / GB_UNIT, 189.0 / GB_UNIT];
@@ -386,6 +398,7 @@ pub const GB_SEATS: Seats = Seats {
 pub fn seats(shell: Option<GbShell>) -> Seats {
     match shell {
         None => GBA_SEATS,
+        Some(shell) if shell.wide() => WIDE_SEATS,
         Some(_) => GB_SEATS,
     }
 }
@@ -532,12 +545,22 @@ pub fn chip_shadow_face() -> CartFace {
 
 fn name_layout(name: &str, max_w: f32) -> Option<text::Layout> {
     let font = text::label_font()?;
-    let mut px = NAME_PX;
-    while px > NAME_MIN_PX && text::line_width(font, name, px, text::tracking_for(px)) > max_w {
+    let width = |line: &str, px| text::line_width(font, line, px, text::tracking_for(px));
+    // A name too long for the chip at any size goes on two lines.
+    let lines: Vec<String> = match name.split_once(' ') {
+        Some((first, rest)) if width(name, NAME_MIN_PX) > max_w => vec![first.into(), rest.into()],
+        _ => vec![name.to_string()],
+    };
+    let most = match lines.len() {
+        1 => NAME_PX,
+        _ => NAME_PAIR_PX,
+    };
+    let mut px = most;
+    while px > NAME_MIN_PX && lines.iter().any(|line| width(line, px) > max_w) {
         px -= 1.0;
     }
     Some(text::Layout {
-        lines: vec![name.to_string()],
+        lines,
         px,
         tracking: text::tracking_for(px),
     })

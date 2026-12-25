@@ -103,10 +103,11 @@ pub enum QuickRow {
     RommDisconnect,
     Overlay,
     Apps,
+    GameTitles,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 92 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 93 + cfg!(feature = "nds") as usize] = [
         QuickRow::Screen,
         QuickRow::DateTime,
         QuickRow::About,
@@ -201,6 +202,7 @@ impl QuickRow {
         QuickRow::RommDisconnect,
         QuickRow::Overlay,
         QuickRow::Apps,
+        QuickRow::GameTitles,
     ];
 
     pub const MAIN: [QuickRow; 6] = [
@@ -212,12 +214,13 @@ impl QuickRow {
         QuickRow::About,
     ];
 
-    pub const GENERAL: [QuickRow; 7] = [
+    pub const GENERAL: [QuickRow; 8] = [
         QuickRow::Theme,
         QuickRow::Wallpaper,
         QuickRow::WallpaperTint,
         QuickRow::ShelfMode,
         QuickRow::Recents,
+        QuickRow::GameTitles,
         QuickRow::Wifi,
         QuickRow::DateTime,
     ];
@@ -370,6 +373,7 @@ impl QuickRow {
             | QuickRow::WallpaperTint
             | QuickRow::Theme
             | QuickRow::Recents
+            | QuickRow::GameTitles
             | QuickRow::ShelfMode
             | QuickRow::Wifi
             | QuickRow::DateTime => &QuickRow::GENERAL,
@@ -498,6 +502,7 @@ impl QuickRow {
             QuickRow::Theme => "Theme",
             QuickRow::Wallpaper => "Wallpaper",
             QuickRow::Recents => "Recents",
+            QuickRow::GameTitles => "Game Titles",
             QuickRow::ShelfMode => "Shelf Mode",
             QuickRow::WallpaperTint => "Wallpaper Tint",
             QuickRow::Resume => "Resume",

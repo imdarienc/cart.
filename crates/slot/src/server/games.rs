@@ -56,6 +56,20 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// Where a game's file is on the card, which can be in a folder of its own inside `Games`.
+fn rom_at(root: &Path, cart: &Cart, name: &str) -> Result<PathBuf, Refused> {
+    let parts: Vec<String> = cart
+        .rom
+        .parent()
+        .and_then(|dir| dir.strip_prefix(root).ok())
+        .ok_or_else(|| Refused::new(403, "forbidden"))?
+        .iter()
+        .map(|part| part.to_string_lossy().into_owned())
+        .chain(std::iter::once(name.to_string()))
+        .collect();
+    resolve(root, &parts)
+}
+
 fn stem_of(name: &str) -> String {
     Path::new(name)
         .file_stem()
@@ -171,13 +185,17 @@ fn carts(root: &Path, platform: Platform) -> Vec<Cart> {
 fn row(root: &Path, index: &Index, cart: &Cart, id: usize) -> Value {
     let tag = cart.platform.dir_name();
     let rom = file_name(&cart.rom);
+    let path = cart.rom.strip_prefix(root.join("Games")).map_or_else(
+        |_| format!("{tag}/{rom}"),
+        |p| p.to_string_lossy().into_owned(),
+    );
     json!({
         "id": id,
         "rom": rom,
         "displayName": cart.stem,
         "sortKey": cart.stem.to_lowercase(),
-        "path": format!("{tag}/{rom}"),
-        "folder": "",
+        "path": path,
+        "folder": cart.folder.as_deref().unwrap_or_default(),
         "hasArt": cart.label.is_some(),
         "cartUrl": format!("/api/games/{tag}/{id}/cart?v={}", super::carts::key(cart)),
         "savesCount": index.saves(&cart.stem).len(),
@@ -262,9 +280,9 @@ pub fn games(root: &Path, mut req: Request) -> Reply {
             match req.query.get("name") {
                 Some(name) => match rename(root, &index(), cart, name) {
                     Ok(rom) => {
-                        let id = carts(root, cart.platform)
-                            .iter()
-                            .position(|c| file_name(&c.rom) == rom);
+                        let id = carts(root, cart.platform).iter().position(|c| {
+                            file_name(&c.rom) == rom && c.rom.parent() == cart.rom.parent()
+                        });
                         Reply::json(json!({ "ok": true, "id": id }))
                     }
                     Err(r) => refused(r),
@@ -293,7 +311,7 @@ pub fn games(root: &Path, mut req: Request) -> Reply {
             if req.query.get("file").is_some_and(|f| *f != name) {
                 return Reply::error(404, "not found");
             }
-            match at(root, &["Games", platform.dir_name(), &name]) {
+            match rom_at(root, cart, &name) {
                 Ok(p) => Reply::file(p),
                 Err(r) => refused(r),
             }
@@ -393,7 +411,6 @@ fn companions(root: &Path, index: &Index, cart: &Cart) -> Result<Vec<PathBuf>, R
 }
 
 fn delete(root: &Path, index: &Index, cart: &Cart, req: &Request) -> Reply {
-    let tag = cart.platform.dir_name();
     let purge = req.query.get("purge").map(String::as_str) == Some("true");
     let rom_name = file_name(&cart.rom);
     match req.query.get("rom") {
@@ -403,7 +420,7 @@ fn delete(root: &Path, index: &Index, cart: &Cart, req: &Request) -> Reply {
         None if purge => return Reply::error(400, "rom param required"),
         _ => {}
     }
-    let rom = match at(root, &["Games", tag, &rom_name]) {
+    let rom = match rom_at(root, cart, &rom_name) {
         Ok(p) => p,
         Err(r) => return refused(r),
     };
@@ -492,19 +509,11 @@ fn clean_stem(stem: &str) -> &str {
 }
 
 fn needs_sweep(root: &Path, platform: Platform) -> bool {
-    let Ok(dir) = at(root, &["Games", platform.dir_name()]) else {
-        return false;
-    };
-    let Ok(entries) = fs::read_dir(dir) else {
-        return false;
-    };
-    entries
-        .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .any(|name| {
-            let stem = stem_of(&name);
-            platform.accepts(Path::new(&name))
-                && !clean_stem(&stem).is_empty()
-                && clean_stem(&stem) != stem
+    slot_store::game_files(root, &[platform])
+        .iter()
+        .any(|file| {
+            let stem = stem_of(&file_name(&file.rom));
+            !clean_stem(&stem).is_empty() && clean_stem(&stem) != stem
         })
 }
 
@@ -547,8 +556,8 @@ fn rename(root: &Path, index: &Index, cart: &Cart, name: &str) -> Result<String,
     }
     let mut plan: Vec<(PathBuf, PathBuf)> = Vec::new();
     plan.push((
-        at(root, &["Games", tag, &rom_name])?,
-        at(root, &["Games", tag, &new_rom])?,
+        rom_at(root, cart, &rom_name)?,
+        rom_at(root, cart, &new_rom)?,
     ));
     for save in index.saves(&cart.stem) {
         plan_step(&mut plan, root, tag, &new_stem, "Saves", save)?;

@@ -162,6 +162,10 @@ fn open_named(
                 if platform.added() {
                     opened.use_own_size();
                 }
+                if core == Core::PicoDrive {
+                    // Genesis Plus GX ends a save at its last used byte.
+                    opened.fill_short_saves(0xff);
+                }
                 if platform.has_xy() {
                     opened.give_xy();
                 }
@@ -209,7 +213,13 @@ pub fn colour_option(
     match which {
         #[cfg(feature = "nds")]
         Core::Dsperate => None,
-        Core::Fceumm | Core::Snes9x | Core::GenesisPlusGx => None,
+        Core::Fceumm
+        | Core::Snes9x
+        | Core::GenesisPlusGx
+        | Core::Nestopia
+        | Core::Supafaust
+        | Core::PicoDrive
+        | Core::Gearsystem => None,
         Core::Mgba => Some((
             "mgba_color_correction",
             if on && platform == Platform::Gb {
@@ -264,6 +274,11 @@ pub fn blending_off(which: Core) -> (&'static str, &'static str) {
         Core::Fceumm => ("fceumm_ntsc_filter", "disabled"),
         Core::Snes9x => ("snes9x_blargg", "disabled"),
         Core::GenesisPlusGx => ("genesis_plus_gx_lcd_filter", "disabled"),
+        Core::Nestopia => ("nestopia_blargg_ntsc_filter", "disabled"),
+        // It has no filter of the kind. This one only smooths the few games in high resolution.
+        Core::Supafaust => ("supafaust_h_filter", "phr256blend_auto512"),
+        Core::PicoDrive => ("picodrive_ggghost", "off"),
+        Core::Gearsystem => ("gearsystem_glasses", "Both Eyes / OFF"),
         Core::Mgba => ("mgba_interframe_blending", "OFF"),
         Core::Gpsp => ("gpsp_frame_mixing", "disabled"),
         Core::Gambatte => ("gambatte_mix_frames", "disabled"),
@@ -328,6 +343,27 @@ pub fn added_options(which: Core) -> &'static [(&'static str, &'static str)] {
             ("genesis_plus_gx_gg_extra", "disabled"),
             ("genesis_plus_gx_blargg_ntsc_filter", "disabled"),
         ],
+        Core::Nestopia => &[
+            ("nestopia_overscan_v_top", "8"),
+            ("nestopia_overscan_v_bottom", "8"),
+            ("nestopia_overscan_h_left", "0"),
+            ("nestopia_overscan_h_right", "0"),
+        ],
+        // The device has four cores: the console runs on two of them and the picture on the others.
+        Core::Supafaust => &[
+            ("supafaust_thread_affinity_emu", "0x3"),
+            ("supafaust_thread_affinity_ppu", "0xc"),
+            ("supafaust_slstart", "0"),
+            ("supafaust_slend", "223"),
+            ("supafaust_slstartp", "0"),
+            ("supafaust_slendp", "238"),
+        ],
+        Core::PicoDrive => &[
+            ("picodrive_input1", "6 button pad"),
+            ("picodrive_renderer", "accurate"),
+            ("picodrive_audio_filter", "disabled"),
+        ],
+        Core::Gearsystem => &[("gearsystem_up_down_allowed", "Disabled")],
         _ => &[],
     }
 }
@@ -341,7 +377,10 @@ pub fn apply_core_options(
     colour: bool,
     palette: Option<GbColors>,
 ) {
-    if matches!(which, Core::Mgba | Core::Gpsp | Core::GenesisPlusGx) {
+    if matches!(
+        which,
+        Core::Mgba | Core::Gpsp | Core::GenesisPlusGx | Core::PicoDrive
+    ) {
         core.set_option(&format!("{}_frameskip", which.as_str()), "auto");
     }
     for (key, value) in added_options(which) {

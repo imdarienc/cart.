@@ -1,0 +1,34 @@
+An option the frontend leaves alone is looked up by its default for as long as the game runs, not
+only while it loads: the empty string it got instead was thrown out of retro_run. A save state it
+cannot read is refused, and does not take the program down either.
+
+--- a/libretro.cpp
++++ b/libretro.cpp
+@@ -489,8 +489,16 @@
+ 
+ RETRO_API bool retro_unserialize(const void* data, size_t size)
+ {
+- ExtMemStream ssms(data, size);
+- MDFNSS_LoadSM(&ssms, true);
++ try
++ {
++  ExtMemStream ssms(data, size);
++  MDFNSS_LoadSM(&ssms, true);
++ }
++ catch(std::exception& e)
++ {
++  fprintf(stderr, "Save state refused: %s\n", e.what());
++  return false;
++ }
+  return true;
+ }
+ 
+@@ -736,8 +744,6 @@
+     affinity_save = MThreading::Thread_SetAffinity(nullptr, affinity);
+    }
+   }
+-  //
+-  options_defaults.clear();
+ 
+  return true;
+ }

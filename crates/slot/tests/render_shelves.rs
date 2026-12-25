@@ -727,6 +727,7 @@ fn cartridges() -> [(&'static str, Cart); 2] {
         (
             "gba",
             Cart {
+                folder: None,
                 platform: CartPlatform::Gba,
                 stem: "Emerald".into(),
                 rom: "Games/GBA/Emerald.gba".into(),
@@ -740,6 +741,7 @@ fn cartridges() -> [(&'static str, Cart); 2] {
         (
             "pak",
             Cart {
+                folder: None,
                 platform: CartPlatform::Gb,
                 stem: "Tetris".into(),
                 rom: "Games/GB/Tetris.gb".into(),

@@ -136,6 +136,7 @@ mod tests {
 
     fn game(platform: Platform, stem: &str) -> Cart {
         Cart {
+            folder: None,
             platform,
             stem: stem.to_string(),
             rom: std::path::PathBuf::new(),

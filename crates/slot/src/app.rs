@@ -497,6 +497,8 @@ enum Rack {
     Favorites,
     Collection(usize),
     Of(Platform),
+    /// A folder of the player's own inside `Games`.
+    Folder(usize),
     AllGames,
 }
 
@@ -504,7 +506,7 @@ impl Rack {
     fn platform(self) -> Option<Platform> {
         match self {
             Rack::Of(p) => Some(p),
-            Rack::Recents | Rack::Favorites | Rack::Collection(_) | Rack::AllGames => None,
+            _ => None,
         }
     }
 
@@ -514,6 +516,7 @@ impl Rack {
             Rack::Favorites => "favorites".into(),
             Rack::Collection(i) => format!("collection/{i}"),
             Rack::Of(p) => p.dir_name().to_ascii_lowercase(),
+            Rack::Folder(i) => format!("folder/{i}"),
             Rack::AllGames => "all".into(),
         }
     }
@@ -522,7 +525,7 @@ impl Rack {
         match self {
             Rack::Recents => "Recents",
             Rack::Favorites => "Favorites",
-            Rack::Collection(_) => "",
+            Rack::Collection(_) | Rack::Folder(_) => "",
             Rack::Of(p) => p.name(),
             Rack::AllGames => "All Games",
         }
@@ -591,6 +594,7 @@ pub fn cart_for(kind: Kind) -> Cart {
 
 fn shelled(colour: [u8; 3], finish: slot_store::ShellFinish) -> Cart {
     Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: String::new(),
         rom: PathBuf::new(),
@@ -627,6 +631,7 @@ pub struct App {
     phase: Phase,
     shelves: Vec<(Rack, Shelf)>,
     collections: Vec<Collection>,
+    folders: Vec<String>,
     shelf_at: usize,
     orphaned: Vec<TexId>,
     play_held: Option<Millis>,
@@ -746,7 +751,10 @@ pub struct App {
     slot_faces: Option<(TexId, TexId)>,
     shelf_platform: slot_ui::Printed,
     name_pending: bool,
-    slot_letter: Option<char>,
+    /// The title over the slot while the shelf is on the move. None for the shelf's own name.
+    slot_title: Option<String>,
+    /// The shelf, its games and the one in front when the slot's text was last settled.
+    titled: (usize, usize, usize),
     shelf_named: Option<Millis>,
     shelf_clock: slot_ui::Printed,
     hud: Hud,
@@ -914,21 +922,40 @@ fn retain_headers(carts: &[Cart]) {
     slot_store::header_index::retain(&roms);
 }
 
-fn shelves_of(carts: Vec<Cart>, collections: usize) -> Vec<(Rack, Shelf)> {
+/// The names of the folders these games were put in, each once whatever the case it is written in.
+fn folders_of(carts: &[Cart]) -> Vec<String> {
+    let mut names: Vec<String> = carts.iter().filter_map(|c| c.folder.clone()).collect();
+    names.sort_by_key(|n| slot_store::sort_key(n));
+    names.dedup_by(|a, b| a.to_lowercase() == b.to_lowercase());
+    names
+}
+
+fn shelves_of(carts: Vec<Cart>, collections: usize, folders: &[String]) -> Vec<(Rack, Shelf)> {
     let mut rows: Vec<(Rack, Vec<Cart>)> = [Rack::Recents, Rack::Favorites]
         .into_iter()
         .chain((0..collections).map(Rack::Collection))
         .chain(Platform::ALL.iter().map(|p| Rack::Of(*p)))
+        .chain((0..folders.len()).map(Rack::Folder))
         .chain(std::iter::once(Rack::AllGames))
         .map(|r| (r, Vec::new()))
         .collect();
     for cart in carts {
-        if let Some((_, row)) = rows.iter_mut().find(|(r, _)| *r == Rack::Of(cart.platform)) {
+        let folder = cart.folder.as_ref().and_then(|name| {
+            let name = name.to_lowercase();
+            folders.iter().position(|f| f.to_lowercase() == name)
+        });
+        let rack = folder.map_or(Rack::Of(cart.platform), Rack::Folder);
+        if let Some((_, row)) = rows.iter_mut().find(|(r, _)| *r == rack) {
             row.push(cart);
         }
     }
     rows.into_iter()
-        .map(|(rack, carts)| (rack, Shelf::new(carts)))
+        .map(|(rack, mut carts)| {
+            if matches!(rack, Rack::Folder(_)) {
+                carts.sort_by(by_name);
+            }
+            (rack, Shelf::new(carts))
+        })
         .collect()
 }
 
@@ -1005,7 +1032,8 @@ enum Leaving {
 
 impl App {
     pub fn new(carts: Vec<Cart>) -> Self {
-        let shelves = shelves_of(carts, 0);
+        let folders = folders_of(&carts);
+        let shelves = shelves_of(carts, 0, &folders);
         let shelf_at = shelves
             .iter()
             .position(|(_, s)| !s.carts.is_empty())
@@ -1129,6 +1157,7 @@ impl App {
             phase: Phase::Shelf,
             shelves,
             collections: Vec::new(),
+            folders,
             shelf_at,
             orphaned: Vec::new(),
             play_held: None,
@@ -1248,7 +1277,8 @@ impl App {
             slot_faces: None,
             shelf_platform: slot_ui::Printed::default(),
             name_pending: false,
-            slot_letter: None,
+            slot_title: None,
+            titled: (0, 0, 0),
             shelf_named: None,
             shelf_clock: slot_ui::Printed::default(),
             hud: Hud::new(),
@@ -1455,7 +1485,8 @@ impl App {
 
     fn rename_shelf(&mut self) {
         self.shelf_platform = slot_ui::Printed::default();
-        self.slot_letter = None;
+        self.slot_title = None;
+        self.titled = self.seat_in_front();
         self.shelf_named = None;
         self.name_pending = true;
     }
@@ -1540,23 +1571,62 @@ impl App {
     }
 
     fn jump_letter(&mut self, dir: i32) {
-        let before = self.shelf().index;
+        self.name_moved();
+        let before = self.seat_in_front();
         match dir > 0 {
             true => self.shelf_mut().jump_next_letter(),
             false => self.shelf_mut().jump_prev_letter(),
         }
-        if self.shelf().index == before {
-            return;
+        self.name_moved();
+        if !self.state.game_titles && self.seat_in_front() != before {
+            self.name_letter();
         }
+    }
+
+    fn name_letter(&mut self) {
         let Some(letter) = self.selected_stem().map(slot_store::initial) else {
             return;
         };
-        if self.slot_letter != Some(letter) {
-            self.shelf_platform = slot_ui::Printed::default();
-        }
-        self.slot_letter = Some(letter);
+        self.set_slot_title(letter.to_string());
         self.shelf_named = None;
         self.name_pending = true;
+    }
+
+    fn set_slot_title(&mut self, title: String) {
+        if self.slot_title.as_ref() != Some(&title) {
+            self.shelf_platform = slot_ui::Printed::default();
+        }
+        self.slot_title = Some(title);
+    }
+
+    fn seat_in_front(&self) -> (usize, usize, usize) {
+        let shelf = self.shelf();
+        (self.shelf_at, shelf.carts.len(), shelf.index)
+    }
+
+    /// Puts the title of the game in front over the slot once the shelf has moved to it. A title
+    /// that is still showing changes in place, so that they can be read while the shelf runs.
+    fn name_moved(&mut self) {
+        let seat = self.seat_in_front();
+        if seat == self.titled {
+            return;
+        }
+        let moved = (seat.0, seat.1) == (self.titled.0, self.titled.1);
+        self.titled = seat;
+        let Some(stem) = self
+            .selected_stem()
+            .filter(|_| moved && self.state.game_titles)
+        else {
+            return;
+        };
+        self.slot_title = Some(slot_store::clean_label(stem));
+        match self.slot_name_alpha() > 0.0 {
+            true => self.shelf_named = Some(self.now().saturating_sub(SLOT_NAME_IN_MS)),
+            false => {
+                self.shelf_named = None;
+                self.name_pending = true;
+            }
+        }
     }
 
     fn slot_name_alpha(&self) -> f32 {
@@ -1640,6 +1710,7 @@ impl App {
     fn rack_key(&self, rack: Rack) -> String {
         match rack {
             Rack::Collection(i) => format!("collection/{}", self.collections[i].name),
+            Rack::Folder(i) => format!("folder/{}", self.folders[i]),
             rack => rack.key(),
         }
     }
@@ -1647,6 +1718,7 @@ impl App {
     fn rack_name(&self, rack: Rack) -> &str {
         match rack {
             Rack::Collection(i) => &self.collections[i].name,
+            Rack::Folder(i) => &self.folders[i],
             rack => rack.name(),
         }
     }
@@ -1755,6 +1827,38 @@ impl App {
         kept.extend(tail);
         self.shelves = kept;
         self.collections = collections;
+        self.shelf_at = (0..self.shelves.len())
+            .find(|&at| self.rack_key(self.shelves[at].0) == keep)
+            .unwrap_or(0);
+    }
+
+    fn install_folders(&mut self, folders: Vec<String>) {
+        if folders == self.folders {
+            return;
+        }
+        let keep = self.rack_key(self.shelves[self.shelf_at].0);
+        let mut old: Vec<(String, Shelf)> = Vec::new();
+        let mut kept = Vec::new();
+        for (rack, shelf) in std::mem::take(&mut self.shelves) {
+            match rack {
+                Rack::Folder(i) => old.push((self.folders[i].clone(), shelf)),
+                _ => kept.push((rack, shelf)),
+            }
+        }
+        let tail = kept.pop();
+        for (i, name) in folders.iter().enumerate() {
+            let shelf = match old.iter().position(|(n, _)| n == name) {
+                Some(at) => old.remove(at).1,
+                None => kept[FAVORITES_AT].1.empty_like(),
+            };
+            kept.push((Rack::Folder(i), shelf));
+        }
+        kept.extend(tail);
+        for (_, mut shelf) in old {
+            self.orphaned.extend(shelf.restock(Vec::new()));
+        }
+        self.shelves = kept;
+        self.folders = folders;
         self.shelf_at = (0..self.shelves.len())
             .find(|&at| self.rack_key(self.shelves[at].0) == keep)
             .unwrap_or(0);
@@ -2773,6 +2877,7 @@ impl App {
             QuickRow::GbaShader => Some(shader_value(self.gba_shader())),
             QuickRow::GbShader => Some(shader_value(self.state.shader_gb)),
             QuickRow::GbcShader => Some(shader_value(self.state.shader_gbc)),
+            QuickRow::GameTitles => Some(QuickValue::flag(self.state.game_titles)),
             QuickRow::Recents => Some(if self.state.show_recents {
                 QuickValue::Show
             } else {
@@ -3148,7 +3253,15 @@ impl App {
     }
 
     fn wallpaper_for_shelf(&self) -> Option<String> {
-        wallpaper_of_rack(self.shown_rack()?, &self.wallpaper_files())
+        self.wallpaper_of(self.shown_rack()?, &self.wallpaper_files())
+    }
+
+    fn wallpaper_of(&self, rack: Rack, files: &[String]) -> Option<String> {
+        let own = match rack {
+            Rack::Folder(i) => files.iter().find(|file| stem_is(file, &self.folders[i])),
+            _ => None,
+        };
+        own.cloned().or_else(|| wallpaper_of_rack(rack, files))
     }
 
     fn collection_wallpaper_here(&self) -> Option<String> {
@@ -3173,7 +3286,7 @@ impl App {
                 .shelves
                 .iter()
                 .filter(|(rack, _)| *rack != Rack::AllGames)
-                .filter_map(|(rack, _)| wallpaper_of_rack(*rack, &files))
+                .filter_map(|(rack, _)| self.wallpaper_of(*rack, &files))
                 .collect(),
             WallpaperPick::File(_) => match self.resolved_wallpaper() {
                 WallpaperPick::File(name) => vec![name],
@@ -3480,8 +3593,8 @@ impl App {
     }
 
     pub fn slot_text(&self) -> Option<String> {
-        match self.slot_letter {
-            Some(letter) => Some(letter.to_string()),
+        match &self.slot_title {
+            Some(title) => Some(title.clone()),
             None => self.shelf_platform_name().map(str::to_string),
         }
     }
@@ -3513,7 +3626,7 @@ impl App {
     pub fn carts(&self) -> impl Iterator<Item = &Cart> {
         self.shelves
             .iter()
-            .filter(|(r, _)| r.platform().is_some())
+            .filter(|(r, _)| matches!(r, Rack::Of(_) | Rack::Folder(_)))
             .flat_map(|(_, shelf)| shelf.carts.iter())
     }
 
@@ -5101,6 +5214,7 @@ impl App {
             | QuickRow::GbPalette
             | QuickRow::Theme
             | QuickRow::Recents
+            | QuickRow::GameTitles
             | QuickRow::ShelfMode
             | QuickRow::Wallpaper
             | QuickRow::WallpaperTint
@@ -5248,6 +5362,7 @@ impl App {
                 s.shader_gbc = to;
             }
             QuickRow::Theme => s.appearance = s.appearance.toggle(),
+            QuickRow::GameTitles => s.game_titles = !s.game_titles,
             QuickRow::WallpaperTint => s.wallpaper_tint = s.wallpaper_tint.step(right),
             QuickRow::ScreenGeneral
             | QuickRow::Brightness
@@ -5660,6 +5775,9 @@ impl App {
         let at = self.shelf_at;
         let fly = self.ds_fly_rates();
         let clicks = self.cart_clicks();
+        if self.on_shelf() {
+            self.name_moved();
+        }
         let next = match &mut self.phase {
             Phase::Shelf => {
                 let shelf = &mut self.shelves[at].1;
@@ -8229,16 +8347,15 @@ impl App {
         if let Some(i) = here {
             return Some((self.shelf_at, i));
         }
-        let at = self
-            .shelves
+        self.shelves
             .iter()
-            .position(|(r, _)| *r == Rack::Of(g.platform))?;
-        let i = self.shelves[at]
-            .1
-            .carts
-            .iter()
-            .position(|c| c.stem == g.stem)?;
-        Some((at, i))
+            .enumerate()
+            .filter(|(_, (r, _))| matches!(r, Rack::Of(_) | Rack::Folder(_)))
+            .find_map(|(at, (_, shelf))| {
+                let mut carts = shelf.carts.iter();
+                let i = carts.position(|c| c.platform == g.platform && c.stem == g.stem)?;
+                Some((at, i))
+            })
     }
 
     fn bundle_seats(&self) -> Vec<(usize, usize)> {
@@ -8708,12 +8825,12 @@ impl App {
                 });
             }
             let (sockets, chips, blank) = match shell {
-                Some(_) => (
+                Some(shell) if !shell.wide() => (
                     &self.core_gb_socket_faces,
                     &self.core_gb_chip_faces,
                     self.core_gb_blank_chip_face,
                 ),
-                None => (
+                _ => (
                     &self.core_socket_faces,
                     &self.core_chip_faces,
                     self.core_blank_chip_face,
@@ -9175,9 +9292,6 @@ impl App {
         let Some(cart) = self.shelf().carts.get(self.shelf().index) else {
             return;
         };
-        if Core::only(cart.platform).is_some() {
-            return;
-        }
         let seat =
             slot_store::core_for_platform(&root, &cart.stem, cart.platform, self.state.gb_core);
         let now = self.now();
@@ -11680,6 +11794,7 @@ impl App {
             self.gifts.retain_games(&root, &carts);
             self.collection_pngs = crate::wallpaper::collection_list(&root);
         }
+        self.install_folders(folders_of(&carts));
         let seats: Vec<(usize, Option<(Platform, String)>)> = self
             .shelves
             .iter()
@@ -11688,7 +11803,7 @@ impl App {
                 (shelf.index, cart.map(|c| (c.platform, c.stem.clone())))
             })
             .collect();
-        for (at, (_, fresh)) in shelves_of(carts, self.collections.len())
+        for (at, (_, fresh)) in shelves_of(carts, self.collections.len(), &self.folders)
             .into_iter()
             .enumerate()
         {

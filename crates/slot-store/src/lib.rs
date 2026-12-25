@@ -57,8 +57,8 @@ pub use platform::Platform;
 pub use region::{region, Region};
 pub use ring::{is_stamp, StateEntry, StateRing, RING_MAX};
 pub use scan::{
-    card_name_fault, clean_label, folded, games_dir, initial, is_hidden, label_tags, listing, scan,
-    scan_platform, sort_key, CardNameFault, Cart, StoreError,
+    card_name_fault, clean_label, folded, game_files, games_dir, initial, is_hidden, label_tags,
+    listing, scan, scan_platform, sort_key, CardNameFault, Cart, GameFile, StoreError,
 };
 pub use shots::{shot_stamp, ShotDir, ShotEntry, SCREENSHOTS_DIR};
 pub use slot_state::{

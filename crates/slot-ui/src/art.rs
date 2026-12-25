@@ -45,6 +45,34 @@ pub(crate) fn cover_from(
     Some(out)
 }
 
+/// Fills w by h with the whole picture but for `trim` of each side.
+pub(crate) fn stretch(src: &[u8], sw: u32, sh: u32, w: u32, h: u32, trim: f32) -> Vec<u8> {
+    let along = |to: u32, from: u32, at: u32| {
+        (trim + (1.0 - 2.0 * trim) * (at as f32 + 0.5) / to as f32) * from as f32 - 0.5
+    };
+    let mut out = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            out.extend(between(src, sw, sh, along(w, sw, x), along(h, sh, y)));
+        }
+    }
+    out
+}
+
+/// The picture at a point between its pixels' centres.
+fn between(src: &[u8], sw: u32, sh: u32, x: f32, y: f32) -> [u8; 4] {
+    let (x, y) = (x.clamp(0.0, sw as f32 - 1.0), y.clamp(0.0, sh as f32 - 1.0));
+    let (x0, y0) = (x as u32, y as u32);
+    let (x1, y1) = ((x0 + 1).min(sw - 1), (y0 + 1).min(sh - 1));
+    let (fx, fy) = (x - x0 as f32, y - y0 as f32);
+    let at = |x: u32, y: u32, c: usize| src[((y * sw + x) * 4) as usize + c] as f32;
+    std::array::from_fn(|c| {
+        let top = at(x0, y0, c) * (1.0 - fx) + at(x1, y0, c) * fx;
+        let foot = at(x0, y1, c) * (1.0 - fx) + at(x1, y1, c) * fx;
+        (top * (1.0 - fy) + foot * fy).round() as u8
+    })
+}
+
 fn box_average(src: &[u8], sw: u32, sh: u32, x0: f32, y0: f32, x1: f32, y1: f32) -> [u8; 4] {
     let xa = (x0.floor().max(0.0) as u32).min(sw - 1);
     let ya = (y0.floor().max(0.0) as u32).min(sh - 1);

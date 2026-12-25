@@ -53,8 +53,8 @@ pub fn pak_label(shell: GbShell) -> (u32, u32, u32, u32) {
         GbShell::Snes => (80, 6, 200, 89),
         GbShell::SuperFamicom => (52, 10, 256, 88),
         GbShell::Genesis => (63, 7, 234, 189),
-        GbShell::MegaDrive => (50, 2, 259, 179),
-        GbShell::GameGear => (33, 106, 246, 166),
+        GbShell::MegaDrive => (55, 2, 249, 186),
+        GbShell::GameGear => (33, 102, 246, 179),
     }
 }
 
@@ -318,20 +318,14 @@ pub fn shows_interior(cart: &Cart) -> bool {
 
 /// The back plastic, with the game's colour blended onto it by the same overlay as the shells, at
 /// 80% opacity. A GBA cart uses `gba_interior.png`, a Game Boy pak `gb_interior.png`, and a Game
-/// Boy Color pak `gbc_interior.png`. Same size as that cart's board and face.
+/// Boy Color pak `gbc_interior.png`. The added systems' have their own. Same size as that cart's board and face.
 pub fn cart_interior(cart: &Cart) -> CartFace {
     let colour = shell_for(cart).colour;
     let (src, w, h, mask) = match gb_shell_of(cart) {
         None => (bitmaps::gba_interior(), BOARD_W, BOARD_H, None),
         Some(shell) => {
             let s = spec(Shape::Gb(shell));
-            let src = match shell {
-                GbShell::Notched => bitmaps::gb_interior(),
-                GbShell::Rounded => bitmaps::gbc_interior(),
-                added if added.wide() => bitmaps::gba_interior(),
-                _ => bitmaps::gb_interior(),
-            };
-            (src, s.w, s.h, Some(s.mask))
+            (bitmaps::pak_interior(shell), s.w, s.h, Some(s.mask))
         }
     };
     let mut rgba = src.to_vec();

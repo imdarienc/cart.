@@ -7,6 +7,7 @@ use slot_ui::{CART_H, CART_W, TURN_PAD};
 
 fn cart(stem: &str) -> Cart {
     Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: stem.into(),
         rom: format!("Games/GBA/{stem}.gba").into(),
@@ -89,6 +90,7 @@ fn the_selected_carts_lid_comes_from_the_label_cache() {
     let label = d.path().join("Labels/GBA/Emerald.png");
     red_label(&label);
     let cart = Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: "Emerald".into(),
         rom: d.path().join("Games/GBA/Emerald.gba"),

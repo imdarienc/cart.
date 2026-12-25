@@ -13,6 +13,7 @@ fn centred(c: &Cart) -> f32 {
 
 fn cart() -> Cart {
     Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: "Emerald".into(),
         rom: "Games/GBA/Emerald.gba".into(),
@@ -26,6 +27,7 @@ fn cart() -> Cart {
 
 fn pak() -> Cart {
     Cart {
+        folder: None,
         platform: Platform::Gb,
         stem: "Tetris".into(),
         rom: "Games/GB/Tetris.gb".into(),

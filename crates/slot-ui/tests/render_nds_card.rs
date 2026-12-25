@@ -23,6 +23,7 @@ fn ds_rom(dir: &std::path::Path) -> std::path::PathBuf {
 
 fn ds_cart(dir: &std::path::Path, label: Option<std::path::PathBuf>) -> Cart {
     Cart {
+        folder: None,
         platform: Platform::Nds,
         stem: "Kart".into(),
         rom: ds_rom(dir),

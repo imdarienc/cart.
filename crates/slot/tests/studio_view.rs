@@ -5,6 +5,7 @@ use slot_store::{Cart, Platform};
 
 fn cart(platform: Platform) -> Cart {
     Cart {
+        folder: None,
         platform,
         stem: "Probe".into(),
         rom: "Games/GBA/Probe.gba".into(),
@@ -142,6 +143,7 @@ fn hex_has_six_digits_and_a_hash_with_no_arrows() {
 fn an_empty_sheet_says_why() {
     let mut s = Studio::new(
         Cart {
+            folder: None,
             label: None,
             ..cart(Platform::Gba)
         },

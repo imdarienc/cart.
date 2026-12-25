@@ -3,6 +3,7 @@ use slot_ui::bare_face;
 
 fn gba(finish: ShellFinish) -> Cart {
     Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: "Probe".into(),
         rom: "Games/GBA/Probe.gba".into(),

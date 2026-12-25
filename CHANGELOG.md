@@ -4,9 +4,12 @@ cart is a fork of [slot](https://github.com/slot-cfw/slot). It starts from slot 
 
 ## cart.
 
-- NES, Super Nintendo, Genesis and Game Gear shelves, each with its own folder in `Games/` and one emulator.
+- NES, Super Nintendo, Genesis and Game Gear shelves, each with its own folder in `Games/`.
+- Two emulators for each added system. START opens the cartridge and moves the chip, as on Game Boy games. In-game saves work in both.
+- Any other folder in `Games/`, or inside a system's folder, gets a shelf of its own.
+- The game's title shows while you move along the shelf. Settings → General → Game Titles turns it off.
 - Every added game gets the cartridge of its region: NES or Famicom, both shapes of Super Nintendo, Genesis or Mega Drive, and Game Gear.
-- Fetch Art finds labels for the added systems.
+- Fetch Art finds labels for the added systems, from scans of the real cartridges. Running it again replaces labels that an earlier build of cart cut from box art.
 - The name is cart. everywhere: the boot logo, the web page (now at `cart.local`), the settings and the release zip.
 
 ## [1.16.1](https://github.com/slot-cfw/slot/releases/tag/v1.16.1)

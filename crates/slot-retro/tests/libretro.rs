@@ -208,6 +208,23 @@ fn the_cartridge_clock_in_a_save_reaches_the_game() {
 }
 
 #[test]
+fn the_end_a_short_save_leaves_out_is_filled_only_when_asked() {
+    let _g = lock();
+    for (fill, end) in [(None, 0x5a), (Some(0xee), 0xee)] {
+        let Some(mut c) = booted_with(&rtc_sav(100, 1_700_000_000)) else {
+            return;
+        };
+        if let Some(erased) = fill {
+            c.fill_short_saves(erased);
+        }
+        c.load_save_ram(&[1, 2, 3]).unwrap();
+        let ram = c.save_ram().unwrap();
+        assert_eq!(ram[..3], [1, 2, 3]);
+        assert!(ram[3..RTC_SRAM].iter().all(|b| *b == end));
+    }
+}
+
+#[test]
 fn mgba_states_repeat_and_load_with_trailing_padding() {
     let _g = lock();
     let Some(mut c) = test_core() else { return };

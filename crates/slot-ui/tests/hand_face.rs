@@ -22,6 +22,7 @@ const STEMS: [&str; 16] = [
 
 fn cart(platform: Platform, stem: &str, colour: [u8; 3]) -> Cart {
     Cart {
+        folder: None,
         platform,
         stem: stem.into(),
         rom: format!("Games/X/{stem}.gba").into(),
@@ -161,6 +162,7 @@ fn the_ink_draws_on_every_platform() {
 fn the_tag_line_is_written_only_for_a_cart_that_carries_tags() {
     let plain = cart(Platform::Gba, "Mother 3 (Translated)", [40, 40, 40]);
     let tagged = Cart {
+        folder: None,
         tags: vec!["Translated".into()],
         ..plain.clone()
     };

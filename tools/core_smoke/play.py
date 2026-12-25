@@ -37,7 +37,7 @@ def sound(_, frames):
     return frames
 
 
-def main(core_path, game_path):
+def open_core(core_path, game_path):
     core = C.CDLL(core_path)
     keep = {
         "environment": C.CFUNCTYPE(C.c_bool, C.c_uint, C.c_void_p)(environment),
@@ -54,6 +54,12 @@ def main(core_path, game_path):
     game = Game(game_path.encode(), C.cast(C.c_char_p(rom), C.c_void_p), len(rom), None)
     core.retro_load_game.restype = C.c_bool
     assert core.retro_load_game(C.byref(game)), "the core refused the game"
+    core.keep = (keep, rom, game)
+    return core
+
+
+def main(core_path, game_path):
+    core = open_core(core_path, game_path)
 
     def run(n):
         began = time.perf_counter()

@@ -29,16 +29,22 @@ cart is a fork of [slot](https://github.com/slot-cfw/slot). Everything slot does
 
 # What does it play?
 
-| System                        | Folder in `Games/` | Files                        | Emulator         |
-|-------------------------------|--------------------|------------------------------|------------------|
-| Game Boy Advance              | `GBA`              | `.gba`                       | mGBA or gpSP     |
-| Game Boy, Game Boy Color      | `GB`, `GBC`        | `.gb` `.gbc`                 | Gambatte or mGBA |
-| Nintendo Entertainment System | `NES`              | `.nes` `.unf` `.unif`        | FCEUmm           |
-| Super Nintendo                | `SNES`             | `.sfc` `.smc`                | Snes9x           |
-| Sega Genesis                  | `GENESIS`          | `.md` `.gen` `.smd` `.bin`   | Genesis Plus GX  |
-| Sega Game Gear                | `GG`               | `.gg`                        | Genesis Plus GX  |
+| System                        | Folder in `Games/` | Files                        | Emulator                      |
+|-------------------------------|--------------------|------------------------------|-------------------------------|
+| Game Boy Advance              | `GBA`              | `.gba`                       | mGBA or gpSP                  |
+| Game Boy, Game Boy Color      | `GB`, `GBC`        | `.gb` `.gbc`                 | Gambatte or mGBA              |
+| Nintendo Entertainment System | `NES`              | `.nes` `.unf` `.unif`        | FCEUmm or Nestopia            |
+| Super Nintendo                | `SNES`             | `.sfc` `.smc`                | Snes9x or Supafaust           |
+| Sega Genesis                  | `GENESIS`          | `.md` `.gen` `.smd` `.bin`   | Genesis Plus GX or PicoDrive  |
+| Sega Game Gear                | `GG`               | `.gg`                        | Genesis Plus GX or Gearsystem |
 
-The systems cart adds have one emulator each, so there is nothing to choose. Games must be unzipped.
+The first emulator is the one a game starts with. Press START on the shelf to open the cartridge and move the chip to the other one. Your in-game saves work in both, but save states stay with the emulator that made them.
+
+Games must be unzipped.
+
+## Your own folders
+
+Any other folder you make in `Games/`, or inside a system's folder, gets a shelf of its own with the folder's name. `Games/Pokemon Rom Hacks` or `Games/SNES/Kaizo` both work. cart tells the system from the file.
 
 European (PAL) games for the added systems run faster than they should, because the screen always runs at 60 frames a second. Use the American versions.
 
@@ -53,7 +59,7 @@ The one it came in. cart reads the region from the file name, such as `(USA)`, `
 | Genesis        | Genesis        | Mega Drive    | Genesis shape       |
 | Game Gear      | Game Gear      | Game Gear     | Game Gear           |
 
-**Fetch Art** finds the labels. Game Boy art comes from slot's art server. Art for the added systems comes from the [libretro thumbnails](https://github.com/libretro-thumbnails), by the game's checksum and then by its file name.
+**Fetch Art** finds the labels. Game Boy art comes from slot's art server. Labels for the added systems are scans of the real cartridges from [floppy-art](https://github.com/Mikasway/floppy-art), or the box from the [libretro thumbnails](https://github.com/libretro-thumbnails) when there is no scan. They are found by the game's checksum and then by its file name.
 
 ---
 
@@ -90,13 +96,14 @@ slot asks forks that add systems to use a different name, so this one is called 
 - [Markus](https://github.com/MarkusMaribu) made slot's skeuomorphic art, which the added cartridges are drawn to match.
 - [RetroXR](https://github.com/RetroXR/RetroXR) by Ryan McClelland (GPL-3.0) has the measured cartridge models that the NES, Super Nintendo, Super Famicom and Genesis carts are shaded from.
 - [RetroArch's assets](https://github.com/libretro/retroarch-assets) (CC BY 4.0) guided the other carts and supply the console pictures on the web page.
-- [mGBA](https://mgba.io), [gpSP](https://github.com/libretro/gpsp), [Gambatte](https://github.com/libretro/gambatte-libretro), [FCEUmm](https://github.com/libretro/libretro-fceumm), [Snes9x](https://github.com/libretro/snes9x) and [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX) do the hard part.
+- [ScreenScraper](https://www.screenscraper.fr) and its contributors scanned the cartridge labels that Fetch Art downloads (CC BY-NC-SA 4.0), by way of [floppy-art](https://github.com/Mikasway/floppy-art). They are not part of cart.
+- [mGBA](https://mgba.io), [gpSP](https://github.com/libretro/gpsp), [Gambatte](https://github.com/libretro/gambatte-libretro), [FCEUmm](https://github.com/libretro/libretro-fceumm), [Snes9x](https://github.com/libretro/snes9x), [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX), [Nestopia](https://github.com/libretro/nestopia), [Supafaust](https://github.com/libretro/supafaust), [PicoDrive](https://github.com/libretro/picodrive) and [Gearsystem](https://github.com/drhelius/Gearsystem) do the hard part.
 
 ## Licences
 
 cart's own code is GPL-3.0, like slot's. The emulators keep their own licences, which are in `licenses/`.
 
-**Snes9x and Genesis Plus GX may not be sold or used commercially**, so neither may a device or card that has cart on it. The sources of every added core ship on the card, in `System/licenses`.
+**Snes9x, Genesis Plus GX and PicoDrive may not be sold or used commercially**, so neither may a device or card that has cart on it. The sources of every added core ship on the card, in `System/licenses`.
 
 Game Boy, NES and Super Nintendo are trademarks of Nintendo. Genesis, Mega Drive and Game Gear are trademarks of Sega. cart is not affiliated with either.
 

@@ -14,28 +14,40 @@ pub enum Core {
     Fceumm,
     Snes9x,
     GenesisPlusGx,
+    Nestopia,
+    Supafaust,
+    PicoDrive,
+    Gearsystem,
     #[cfg(feature = "nds")]
     Dsperate,
 }
 
 impl Core {
     #[cfg(not(feature = "nds"))]
-    pub const ALL: [Core; 6] = [
+    pub const ALL: [Core; 10] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Gambatte,
         Core::Fceumm,
         Core::Snes9x,
         Core::GenesisPlusGx,
+        Core::Nestopia,
+        Core::Supafaust,
+        Core::PicoDrive,
+        Core::Gearsystem,
     ];
     #[cfg(feature = "nds")]
-    pub const ALL: [Core; 7] = [
+    pub const ALL: [Core; 11] = [
         Core::Mgba,
         Core::Gpsp,
         Core::Gambatte,
         Core::Fceumm,
         Core::Snes9x,
         Core::GenesisPlusGx,
+        Core::Nestopia,
+        Core::Supafaust,
+        Core::PicoDrive,
+        Core::Gearsystem,
         Core::Dsperate,
     ];
 
@@ -47,6 +59,10 @@ impl Core {
             Core::Fceumm => "fceumm",
             Core::Snes9x => "snes9x",
             Core::GenesisPlusGx => "genesis_plus_gx",
+            Core::Nestopia => "nestopia",
+            Core::Supafaust => "supafaust",
+            Core::PicoDrive => "picodrive",
+            Core::Gearsystem => "gearsystem",
             #[cfg(feature = "nds")]
             Core::Dsperate => "dsperate",
         }
@@ -64,6 +80,10 @@ impl Core {
             Core::Fceumm => "FCEUmm",
             Core::Snes9x => "Snes9x",
             Core::GenesisPlusGx => "Genesis Plus GX",
+            Core::Nestopia => "Nestopia",
+            Core::Supafaust => "Supafaust",
+            Core::PicoDrive => "PicoDrive",
+            Core::Gearsystem => "Gearsystem",
             #[cfg(feature = "nds")]
             Core::Dsperate => "DSperate",
         }
@@ -77,6 +97,10 @@ impl Core {
             "fceumm" => Some(Core::Fceumm),
             "snes9x" => Some(Core::Snes9x),
             "genesis_plus_gx" => Some(Core::GenesisPlusGx),
+            "nestopia" => Some(Core::Nestopia),
+            "supafaust" => Some(Core::Supafaust),
+            "picodrive" => Some(Core::PicoDrive),
+            "gearsystem" => Some(Core::Gearsystem),
             #[cfg(feature = "nds")]
             "dsperate" => Some(Core::Dsperate),
             _ => None,
@@ -90,29 +114,20 @@ impl Core {
             Core::Mgba => !platform.added(),
             Core::Gpsp => platform.hardware() == Platform::Gba,
             Core::Gambatte => matches!(platform, Platform::Gb | Platform::Gbc),
-            Core::Fceumm | Core::Snes9x | Core::GenesisPlusGx => Core::only(platform) == Some(self),
-            #[cfg(feature = "nds")]
-            Core::Dsperate => false,
+            _ => platform.added() && Core::pair(platform).contains(&self),
         }
     }
 
-    /// The one core that plays an added system. None for the systems that offer a choice.
-    pub fn only(platform: Platform) -> Option<Core> {
-        match platform {
-            Platform::Nes => Some(Core::Fceumm),
-            Platform::Snes => Some(Core::Snes9x),
-            Platform::Genesis | Platform::GameGear => Some(Core::GenesisPlusGx),
-            _ => None,
-        }
-    }
-
+    /// The two cores that play a system. The first is the one a game uses until it is given the
+    /// other.
     pub fn pair(platform: Platform) -> [Core; 2] {
         match platform {
             Platform::Gba | Platform::Gbav => [Core::Mgba, Core::Gpsp],
             Platform::Gb | Platform::Gbc => [Core::Mgba, Core::Gambatte],
-            Platform::Nes => [Core::Fceumm; 2],
-            Platform::Snes => [Core::Snes9x; 2],
-            Platform::Genesis | Platform::GameGear => [Core::GenesisPlusGx; 2],
+            Platform::Nes => [Core::Fceumm, Core::Nestopia],
+            Platform::Snes => [Core::Snes9x, Core::Supafaust],
+            Platform::Genesis => [Core::GenesisPlusGx, Core::PicoDrive],
+            Platform::GameGear => [Core::GenesisPlusGx, Core::Gearsystem],
             #[cfg(feature = "nds")]
             Platform::Nds => [Core::Dsperate, Core::Dsperate],
         }
@@ -127,9 +142,6 @@ pub fn read_selected_cores(root: &Path) -> HashMap<String, Core> {
 }
 
 pub fn core_for_platform(root: &Path, stem: &str, platform: Platform, gb_core: Core) -> Core {
-    if let Some(only) = Core::only(platform) {
-        return only;
-    }
     let mut lines = crate::ini::read(root, SELECTED_CORE_FILE);
     lines
         .remove(&core_key(platform, stem))
@@ -139,9 +151,7 @@ pub fn core_for_platform(root: &Path, stem: &str, platform: Platform, gb_core: C
         .filter(|core| core.runs(platform))
         .unwrap_or_else(|| match platform {
             Platform::Gb | Platform::Gbc if gb_core.runs(platform) => gb_core,
-            #[cfg(feature = "nds")]
-            Platform::Nds => Core::Dsperate,
-            _ => Core::Mgba,
+            _ => Core::pair(platform)[0],
         })
 }
 

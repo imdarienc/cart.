@@ -14,8 +14,8 @@ Labels are the same on every device.
   Super Nintendo    2.25:1   800 x 356
   Super Famicom     2.91:1   1024 x 352
   Genesis           1.24:1   936 x 756
-  Mega Drive        1.45:1   1036 x 716
-  Game Gear         1.48:1   984 x 664
+  Mega Drive        1.34:1   996 x 744
+  Game Gear         1.37:1   984 x 716
 
 The added systems get the cart of the game's own region. A game named with
 (USA), (Japan) or (Europe) uses that. Otherwise the ROM itself decides.

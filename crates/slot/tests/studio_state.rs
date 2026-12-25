@@ -4,6 +4,7 @@ use slot_store::{Cart, Outline, Platform, ShellChoice, ShellFinish};
 
 fn cart(platform: Platform, art: bool) -> Cart {
     Cart {
+        folder: None,
         platform,
         stem: "Probe".into(),
         rom: "Games/GBA/Probe.gba".into(),
@@ -260,6 +261,7 @@ fn shape_cycles_on_game_boy() {
 fn auto_clears_the_shell() {
     let mut s = Studio::new(
         Cart {
+            folder: None,
             shell: Some(ShellChoice {
                 outline: Outline::Auto,
                 colour: [1, 2, 3],

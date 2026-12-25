@@ -29,6 +29,7 @@ fn app_with_carts(stems: &[&str]) -> App {
         stems
             .iter()
             .map(|stem| Cart {
+                folder: None,
                 platform: Platform::Gba,
                 stem: (*stem).to_string(),
                 rom: format!("Games/GBA/{stem}.gba").into(),
@@ -307,6 +308,7 @@ fn app_with_platforms(carts: &[(Platform, &str)]) -> App {
         carts
             .iter()
             .map(|(platform, stem)| Cart {
+                folder: None,
                 platform: *platform,
                 stem: (*stem).to_string(),
                 rom: format!(
@@ -2224,7 +2226,7 @@ fn slot_text_alpha(a: &App, tex: slot_ui::TexId) -> f32 {
 }
 
 #[test]
-fn a_letter_jump_shows_the_letter_in_the_slot_and_fades_like_the_shelf_name() {
+fn a_letter_jump_shows_the_games_title_and_fades_like_the_shelf_name() {
     let mut a = app_with_carts(&["Alpha", "Bravo"]);
     let face = slot_ui::TexId::from_raw(77);
     assert_eq!(
@@ -2235,29 +2237,53 @@ fn a_letter_jump_shows_the_letter_in_the_slot_and_fades_like_the_shelf_name() {
 
     a.apply(Action::GbaDown(Btn::Down));
     a.apply(Action::GbaUp(Btn::Down));
-    assert_eq!(a.slot_text().as_deref(), Some("B"));
+    assert_eq!(a.slot_text().as_deref(), Some("Bravo"));
     a.set_shelf_platform_face(face, 20);
     a.update(1.0 / 60.0);
     a.update(0.5);
-    assert!(slot_text_alpha(&a, face) > 0.0, "the letter never showed");
+    assert!(slot_text_alpha(&a, face) > 0.0, "the title never showed");
     a.update(5.0);
-    assert_eq!(slot_text_alpha(&a, face), 0.0, "the letter never faded");
+    assert_eq!(slot_text_alpha(&a, face), 0.0, "the title never faded");
 
     a.apply(Action::GbaDown(Btn::Left));
     a.apply(Action::GbaUp(Btn::Left));
     a.apply(Action::GbaDown(Btn::Down));
     a.apply(Action::GbaUp(Btn::Down));
-    assert_eq!(a.slot_text().as_deref(), Some("B"));
+    assert_eq!(a.slot_text().as_deref(), Some("Bravo"));
     a.update(1.0 / 60.0);
     a.update(0.5);
     assert!(
         slot_text_alpha(&a, face) > 0.0,
-        "jumping to the letter already printed did not show it again"
+        "jumping to the title already printed did not show it again"
     );
 }
 
 #[test]
-fn a_jumped_to_letter_is_set_at_the_titles_size_on_its_baseline() {
+fn titles_change_in_place_while_the_shelf_runs() {
+    let mut a = app_with_carts(&["Alpha", "Bravo (USA)", "Charlie"]);
+    let face = slot_ui::TexId::from_raw(77);
+    a.set_shelf_platform_face(face, 20);
+    a.update(1.0 / 60.0);
+    a.update(5.0);
+    a.apply(Action::GbaDown(Btn::Right));
+    a.update(1.0 / 60.0);
+    assert_eq!(a.slot_text().as_deref(), Some("Bravo"));
+    let mut seen = vec!["Bravo".to_string()];
+    a.update(0.2);
+    for _ in 0..180 {
+        a.update(1.0 / 60.0);
+        assert!(slot_text_alpha(&a, face) > 0.0, "a title blinked out");
+        let text = a.slot_text().unwrap();
+        if seen.last() != Some(&text) {
+            seen.push(text);
+        }
+    }
+    a.apply(Action::GbaUp(Btn::Right));
+    assert_eq!(seen[..4], ["Bravo", "Charlie", "Alpha", "Bravo"]);
+}
+
+#[test]
+fn a_jumped_to_title_is_set_on_its_baseline() {
     let mut a = app_with_carts(&["Alpha", "Bravo"]);
     let face = slot_ui::TexId::from_raw(77);
     a.apply(Action::GbaDown(Btn::Down));
@@ -2271,13 +2297,13 @@ fn a_jumped_to_letter_is_set_at_the_titles_size_on_its_baseline() {
         Draw::Tex { tex, y, h, .. } if tex == face => Some((y, h)),
         _ => None,
     }) else {
-        panic!("the letter never showed");
+        panic!("the title never showed");
     };
     assert_eq!(h, slot_ui::TITLE_LINE_H as f32);
     assert_eq!(
         y + h,
         slot_ui::slot_name_y(slot_ui::Canvas::FRAMED) + slot_ui::HINT_H as f32,
-        "the letter left the title's baseline"
+        "the title left its baseline"
     );
 }
 

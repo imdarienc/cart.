@@ -4,6 +4,7 @@ use slot_ui::TexId;
 
 fn cart(platform: Platform, stem: &str) -> Cart {
     Cart {
+        folder: None,
         platform,
         stem: stem.into(),
         rom: format!("/x/{stem}.gba").into(),

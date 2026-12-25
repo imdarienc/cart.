@@ -106,8 +106,8 @@ def mega_drive():
         s.set(s.box(0, y, 33, y + 4.6) | s.box(511, y, 544, y + 4.6), 5.4)
     s.cut(s.box(0, 178, 33, 201))
     s.set(s.box(42, 0, 502, 328, 3), 7.4)
-    s.set(s.box(66, -40, 478, 286, 24, FOOT), 8.5)
-    s.add(s.box(71, -40, 473, 281, 20, FOOT), -0.6)
+    s.set(s.box(73, -40, 471, 297, 24, FOOT), 8.5)
+    s.add(s.box(78, -40, 466, 292, 20, FOOT), -0.6)
     return s.map()
 
 
@@ -142,7 +142,7 @@ def game_gear():
         s.add(s.box(141, y, 403, y + 9.5, 2), -0.7)
     for i in range(7):
         s.add(s.box(214 + i * 18.6, 5, 218.5 + i * 18.6, 10), -0.7)
-    s.add(s.box(56, 122, 488, 413, 52, TOP) | s.box(56, 300, 488, 413, 10), -0.5)
+    s.add(s.box(56, 114, 488, 428, 52, TOP) | s.box(56, 300, 488, 428, 10), -0.5)
     s.add(s.box(164, 441, 380, 497, 28), -0.5)
     s.add(sega(s, 204, 456, 26), 0.45)
     return s.map()
@@ -190,25 +190,44 @@ def shade(z, body):
     return out - np.clip(1 - edge, 0, 0.5) * 50
 
 
-def draw(folder, name, height, label, canvas, width, corners, seed):
-    """`label` is the well in millimetres from the cart's top left, `width` the cart's in pixels."""
+def small(a, canvas):
+    w, h = canvas
+    return a.reshape(h, OVER, w, OVER).mean((1, 3))
+
+
+def stand(height, canvas, width):
+    """The height map laid on its canvas, `width` pixels wide and standing on the bottom."""
     z, body = height
     w, h = canvas
     k = width / (z.shape[1] / PX)
     size = (width * OVER, round(z.shape[0] / PX * k * OVER))
     fit = lambda a: np.asarray(Image.fromarray(a).resize(size, Image.NEAREST))
-    solid = fit(body)
     left, top = (w - width) // 2 * OVER, h * OVER - size[1]
     lay = lambda a, off: np.pad(
         a,
         ((max(top, 0), 0), (left, w * OVER - left - size[0])),
         constant_values=off,
     )[max(-top, 0) :]
-    solid = lay(solid, False)
-    z = lay(fit(z.astype(np.float32)), 0.0)
-    small = lambda a: a.reshape(h, OVER, w, OVER).mean((1, 3))
-    grey = small(shade(z, solid) * solid) / np.maximum(small(solid * 1.0), 1e-6) + FACE
-    grey += grain(np.random.default_rng(seed), w, h)
+    return lay(fit(z.astype(np.float32)), 0.0), lay(fit(body), False), k, left, top
+
+
+def plastic(z, solid, canvas, face, seed):
+    grey = small(shade(z, solid) * solid, canvas) / np.maximum(small(solid * 1.0, canvas), 1e-6)
+    return grey + face + grain(np.random.default_rng(seed), *canvas)
+
+
+def save(path, grey, solid, canvas):
+    w, h = canvas
+    out = np.zeros((h, w, 4), np.uint8)
+    out[..., :3] = np.round(grey)[..., None]
+    out[..., 3] = np.round(small(solid * 1.0, canvas) * 255)
+    Image.fromarray(out).save(path, optimize=True)
+
+
+def draw(folder, name, height, label, canvas, width, corners, seed):
+    """`label` is the well in millimetres from the cart's top left, `width` the cart's in pixels."""
+    z, solid, k, left, top = stand(height, canvas, width)
+    grey = plastic(z, solid, canvas, FACE, seed)
     x0, y0 = (int(np.ceil((v * k * OVER + o) / OVER)) for v, o in zip(label[:2], (left, top)))
     x1, y1 = (int((v * k * OVER + o) / OVER) for v, o in zip(label[2:], (left, top)))
     y0 = max(y0, 0)
@@ -219,13 +238,43 @@ def draw(folder, name, height, label, canvas, width, corners, seed):
     d.rounded_rectangle([x0, y0 + r[0] + 1, x1 - 1, y1 - 1], r[1], fill=255, corners=FOOT)
     well = np.asarray(well) > 127
     grey = np.where(well, WELL, np.clip(grey, 40, 205))
-    out = np.zeros((h, w, 4), np.uint8)
-    out[..., :3] = np.round(grey)[..., None]
-    out[..., 3] = np.round(small(solid * 1.0) * 255)
-    Image.fromarray(out).save(f"{folder}/{name}_neutral.png", optimize=True)
-    out[..., :3] = 255
-    Image.fromarray(out).save(f"{folder}/{name}_cart.png", optimize=True)
+    save(f"{folder}/{name}_neutral.png", grey, solid, canvas)
+    save(f"{folder}/{name}_cart.png", np.full(grey.shape, 255), solid, canvas)
     print(f"{name}: well {(x0, y0, x1 - x0, y1 - y0)} corners {tuple(r)}")
+    back(folder, name, solid, canvas, seed)
+
+
+def back(folder, name, solid, canvas, seed):
+    """The back half of the shell from the inside: a floor, a rim round it that is open where the
+    contacts come out, and the posts that hold the board."""
+    w, h = canvas
+    ys, xs = np.mgrid[0 : h * OVER, 0 : w * OVER] / OVER
+    inner = blur(np.pad(solid * 1.0, 8 * OVER), 2.6)[8 * OVER : -8 * OVER, 8 * OVER : -8 * OVER]
+    z = np.where(inner < 0.93, 4.0, 1.0)
+    row = solid[round((h - 12) * OVER)]
+    foot0, foot1 = np.flatnonzero(row)[[0, -1]] / OVER
+    ledge = h - (24 if w > h else 40)
+    mouth = (ys > ledge) & (xs > foot0 + 7) & (xs < foot1 - 7)
+    z = np.where(mouth, 0.4, z)
+    z = np.where((np.abs(ys - ledge) < 2) & (inner >= 0.93), 2.2, z)
+    for x, y, r in POSTS[name]:
+        off = np.hypot(xs - x, ys - y)
+        z = np.where(off < r, 3.0, z)
+        z = np.where(off < r * 0.45, 0.2, z)
+    grey = plastic(np.where(solid, z, 0), solid, canvas, 104, seed + 20)
+    save(f"{folder}/{name}_interior.png", np.clip(grey, 40, 175), solid, canvas)
+
+
+# Where each cart's screws go through, in pixels of its canvas.
+POSTS = {
+    "nes": [(156, 92, 9), (38, 24, 6), (274, 24, 6)],
+    "famicom": [(180, 22, 7)],
+    "snes": [(33, 196, 6), (327, 196, 6), (180, 24, 6)],
+    "sfc": [(41, 194, 6), (319, 194, 6), (180, 22, 6)],
+    "genesis": [(180, 24, 7)],
+    "megadrive": [(180, 24, 7)],
+    "gg": [(156, 76, 9)],
+}
 
 
 def main(folder):
@@ -236,8 +285,8 @@ def main(folder):
     draw(folder, "snes", measured("snes"), (26.4, 2.4, 109.1, 39.4), WIDE, 330, (0, 0), 3)
     draw(folder, "sfc", measured("sfc"), (10.9, 4.0, 117.1, 40.6), WIDE, 310, (3.4, 3.4), 4)
     draw(folder, "genesis", measured("genesis"), (17, 2, 91, 62), WIDE, 342, (0, 1.8), 5)
-    draw(folder, "megadrive", mega_drive(), by(md, 71, 2, 473, 281), WIDE, 351, by(md, 0, 20), 6)
-    draw(folder, "gg", game_gear(), by(gg, 56, 122, 488, 413), PAK, 312, by(gg, 52, 10), 7)
+    draw(folder, "megadrive", mega_drive(), by(md, 78, 2, 466, 292), WIDE, 351, by(md, 0, 20), 6)
+    draw(folder, "gg", game_gear(), by(gg, 56, 114, 488, 428), PAK, 312, by(gg, 52, 10), 7)
 
 
 if __name__ == "__main__":

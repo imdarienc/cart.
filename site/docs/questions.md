@@ -28,7 +28,7 @@ The cartridge follows the region of the game. That comes from the file name, suc
 
 ### Can I pick the emulator for the added systems?
 
-No. Each has one.
+Yes, there are two for each. See [Picking an emulator](guide/playing.md#picking-an-emulator).
 
 ### Why do European games run fast?
 

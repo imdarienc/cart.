@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
 """Write the table that finds cart art for the systems cart. adds, and the list of Famicom games.
 
-    index.py THUMBS DATS crates/slot/src/art/added.tsv.gz
+    index.py THUMBS DATS SCANS crates/slot/src/art/added.tsv.gz
+    index.py SCANS crates/slot/src/art/added.tsv.gz --labels
     index.py DATS crates/slot-store/src/famicom.bin
 
 THUMBS holds a bare, blobless clone of each libretro-thumbnails repository named in REPOS (pinned to
 the commits in crates/slot/src/art/added.rs), DATS is libretro-database's metadat/no-intro folder.
 
-A line is `platform<TAB>name<TAB>box<TAB>logo<TAB>crcs`. Box and logo are the picture's name in the
+SCANS holds NES.json, SNES.json, MD.json and GG.json of https://github.com/Mikasway/floppy-art, at the
+commit in added.rs: ScreenScraper's scans of the cartridges' own labels, by checksum. With --labels an
+existing table gets its labels anew and nothing else changes.
+
+A line is `platform<TAB>name<TAB>box<TAB>logo<TAB>crcs<TAB>label`. Label is the scan's name there. A scan
+of a game with no name here has a line of its own, with only checksums. Box and logo are the picture's name in the
 repository, `=` for the game's own name and empty for none. Pictures that are symlinks there are
 resolved here, because the raw file host serves a symlink as text.
 """
 import gzip
+import json
 import os
 import re
 import struct
@@ -82,7 +89,47 @@ def famicom(dats, out):
     print(f"{len(crcs)} Famicom games")
 
 
-def main(thumbs, dats, out):
+SCANS = {"NES": "NES", "SNES": "SNES", "GENESIS": "MD", "GG": "GG"}
+
+
+def labelled(lines, folder):
+    """The table's lines with the label scan of each game at the end."""
+    out = []
+    for platform, scans in SCANS.items():
+        with open(os.path.join(folder, scans + ".json"), encoding="utf-8") as f:
+            known = {}
+            for crc, art in json.load(f).items():
+                if art.get("support-texture"):
+                    known[crc.lower()] = re.fullmatch(r"files/../([0-9a-f]{40})\.webp", art["support-texture"]).group(1)
+        rows = [line.split("\t")[:5] for line in lines if line.startswith(platform + "\t")]
+        rows = [row for row in rows if row[1]]
+        unnamed = {}
+        named = set()
+        for row in rows:
+            crcs = row[4].split()
+            named.update(crcs)
+            out.append("\t".join([*row, next((known[crc] for crc in crcs if crc in known), "")]))
+        for crc, label in known.items():
+            if crc not in named:
+                unnamed.setdefault(label, []).append(crc)
+        out += ["\t".join([platform, "", "", "", " ".join(sorted(crcs)), label]) for label, crcs in sorted(unnamed.items())]
+        print(f"{platform}: {len(known)} dumps with a label scan")
+    return out
+
+
+def write(lines, out):
+    with open(out, "wb") as f, gzip.GzipFile(fileobj=f, mode="wb", mtime=0, filename="") as z:
+        z.write(("\n".join(lines) + "\n").encode())
+    print(f"{len(lines)} lines, {os.path.getsize(out)} bytes")
+
+
+def relabel(scans, out):
+    with gzip.open(out, "rt", encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    write(labelled(lines, scans), out)
+
+
+def main(thumbs, dats, scans, out):
     lines = []
     for platform, repo, dat in REPOS:
         found = pictures(os.path.join(thumbs, repo))
@@ -103,14 +150,14 @@ def main(thumbs, dats, out):
             matched += bool(known)
             lines.append("\t".join([platform, name, "=" if box == name else box, "=" if logo == name else logo, known]))
         print(f"{platform}: {named} games with art, {matched} known by checksum, {len(boxes)} boxes, {len(logos)} logos")
-    with open(out, "wb") as f, gzip.GzipFile(fileobj=f, mode="wb", mtime=0, filename="") as z:
-        z.write(("\n".join(lines) + "\n").encode())
-    print(f"{len(lines)} lines, {os.path.getsize(out)} bytes")
+    write(labelled(lines, scans), out)
 
 
 if __name__ == "__main__":
     if len(sys.argv) == 3:
         sys.exit(famicom(*sys.argv[1:]))
-    if len(sys.argv) != 4:
+    if len(sys.argv) == 4 and sys.argv[3] == "--labels":
+        sys.exit(relabel(*sys.argv[1:3]))
+    if len(sys.argv) != 5:
         sys.exit(__doc__)
     main(*sys.argv[1:])

@@ -9,6 +9,7 @@ fn shelf_with(n: usize) -> Shelf {
     Shelf::new(
         (0..n)
             .map(|i| Cart {
+                folder: None,
                 platform: Platform::Gba,
                 stem: format!("Game {i}"),
                 rom: format!("Games/GBA/Game {i}.gba").into(),
@@ -729,6 +730,7 @@ fn gb_shelf_with(n: usize) -> Shelf {
     Shelf::new(
         (0..n)
             .map(|i| Cart {
+                folder: None,
                 platform: Platform::Gb,
                 stem: format!("Pak {i}"),
                 rom: format!("Games/GB/Pak {i}.gb").into(),
@@ -784,6 +786,7 @@ fn a_colour_pak_and_a_grey_one_are_backed_by_their_own_shells() {
             let path = games.join(format!("{stem}.gb"));
             std::fs::write(&path, rom).expect("write rom");
             Cart {
+                folder: None,
                 platform: Platform::Gb,
                 stem: (*stem).into(),
                 rom: path,
@@ -851,6 +854,7 @@ fn a_cart_pushed_onto_the_row_draws_rather_than_stopping_the_device() {
     assert_eq!(backed(&s), 2, "the neighbour was not backed to begin with");
 
     s.carts.push(Cart {
+        folder: None,
         platform: Platform::Gb,
         stem: "Pushed".into(),
         rom: "Games/GB/Pushed.gb".into(),
@@ -871,6 +875,7 @@ fn a_cart_pushed_onto_the_row_draws_rather_than_stopping_the_device() {
 #[test]
 fn a_clear_cart_is_drawn_over_its_board_and_a_solid_one_is_not() {
     let cart = |stem: &str, code: &str| Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: stem.into(),
         rom: format!("Games/GBA/{stem}.gba").into(),
@@ -903,6 +908,7 @@ fn a_clear_cart_is_drawn_over_its_board_and_a_solid_one_is_not() {
 #[test]
 fn a_clear_cart_draws_its_interior_then_the_board_then_the_plastic() {
     let mut s = Shelf::new(vec![Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: "Game".into(),
         rom: "Games/GBA/Game.gba".into(),
@@ -948,6 +954,7 @@ fn a_clear_cart_draws_its_interior_then_the_board_then_the_plastic() {
 fn a_clear_pak_draws_its_interior_then_the_board_then_the_plastic() {
     use slot_store::{Outline, ShellChoice, ShellFinish};
     let mut s = Shelf::new(vec![Cart {
+        folder: None,
         platform: Platform::Gb,
         stem: "Pak".into(),
         rom: "Games/GB/Pak.gb".into(),
@@ -983,6 +990,7 @@ fn a_clear_pak_draws_its_interior_then_the_board_then_the_plastic() {
 #[test]
 fn only_a_clear_cart_has_anything_behind_its_plastic() {
     let cart = |stem: &str, code: &str| Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: stem.into(),
         rom: format!("Games/GBA/{stem}.gba").into(),
@@ -1015,6 +1023,7 @@ fn a_pak_draws_its_folder_shape_until_its_rom_is_indexed() {
     let carts: Vec<Cart> = ["Front", "Dual"]
         .iter()
         .map(|stem| Cart {
+            folder: None,
             platform: Platform::Gbc,
             stem: (*stem).into(),
             rom: d.path().join(format!("{stem}.gbc")),
@@ -1058,6 +1067,7 @@ fn mixed_shelf(platforms: &[Platform]) -> Shelf {
             .iter()
             .enumerate()
             .map(|(i, p)| Cart {
+                folder: None,
                 platform: *p,
                 stem: format!("Mixed {i}"),
                 rom: match p {
@@ -1266,6 +1276,7 @@ fn lettered_shelf(n: usize) -> Shelf {
             .map(|i| {
                 let letter = (b'A' + (i * 26 / n) as u8) as char;
                 Cart {
+                    folder: None,
                     platform: Platform::Gba,
                     stem: format!("{letter} Game {i}"),
                     rom: format!("Games/GBA/{letter} Game {i}.gba").into(),

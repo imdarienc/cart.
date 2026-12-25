@@ -131,10 +131,27 @@ fn parse_line(line: &str) -> Option<(String, (u64, u64, u32))> {
     Some((k.to_string(), (l.parse().ok()?, s.parse().ok()?, crc)))
 }
 
+/// Whether a label is one the first builds of cart. cropped from box art, before there were scans.
+/// Those are the only RGB pictures of exactly the label's size with no note of what they are.
+fn cropped_from_box(label: &Path, cart: &Cart) -> bool {
+    if !cart.platform.added() {
+        return false;
+    }
+    let mut head = [0; 41];
+    let read = std::fs::File::open(label).and_then(|mut f| f.read_exact(&mut head));
+    let at = |i: usize| u32::from_be_bytes([head[i], head[i + 1], head[i + 2], head[i + 3]]);
+    const RGB: u8 = 2;
+    read.is_ok()
+        && head[25] == RGB
+        && &head[37..41] == b"IDAT"
+        && slot_ui::house_label::FIRST_ADDED_SIZES.contains(&(at(16), at(20)))
+}
+
+/// The games that want a label.
 pub fn missing_art(root: &Path) -> Vec<Cart> {
     slot_store::scan(root)
         .unwrap_or_default()
         .into_iter()
-        .filter(|c| c.label.is_none())
+        .filter(|c| c.label.as_deref().is_none_or(|l| cropped_from_box(l, c)))
         .collect()
 }

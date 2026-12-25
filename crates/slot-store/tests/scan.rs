@@ -250,3 +250,68 @@ fn the_handhelds_read_only_the_written_case() {
         d.path().join("Games/GBA")
     );
 }
+
+fn put(d: &TempDir, rel: &str, body: &[u8]) {
+    let path = d.path().join("Games").join(rel);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, body).unwrap();
+}
+
+#[test]
+fn games_in_folders_are_found_and_know_their_folder() {
+    let d = tmp_root();
+    put(&d, "GBA/Emerald.gba", b"x");
+    put(&d, "SNES/Kaizo/Kaizo Mario.smc", b"x");
+    put(&d, "SNES/Kaizo/Hard/Grand Poo World.sfc", b"x");
+    put(&d, "Pokemon Rom Hacks/Unbound.gba", b"x");
+    put(&d, "Pokemon Rom Hacks/Prism.gbc", b"x");
+    put(&d, "Pokemon Rom Hacks/Crystal Clear.gb", b"x");
+    put(&d, "Pokemon Rom Hacks/readme.txt", b"x");
+    put(&d, ".hidden/Nope.gba", b"x");
+    let mut found: Vec<_> = scan(d.path())
+        .unwrap()
+        .into_iter()
+        .map(|c| (c.stem, c.platform, c.folder.unwrap_or_default()))
+        .collect();
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    let hacks = "Pokemon Rom Hacks".to_string();
+    assert_eq!(
+        found,
+        [
+            ("Crystal Clear".into(), Platform::Gb, hacks.clone()),
+            ("Emerald".into(), Platform::Gba, String::new()),
+            ("Grand Poo World".into(), Platform::Snes, "Kaizo".into()),
+            ("Kaizo Mario".into(), Platform::Snes, "Kaizo".into()),
+            ("Prism".into(), Platform::Gbc, hacks.clone()),
+            ("Unbound".into(), Platform::Gba, hacks),
+        ]
+    );
+}
+
+#[test]
+fn two_games_of_one_name_never_share_a_save() {
+    let d = tmp_root();
+    put(&d, "SNES/Super Mario World.smc", b"the game");
+    put(&d, "SNES/Hacks/Super Mario World.smc", b"a hack");
+    put(&d, "Kaizo/super mario world.smc", b"another");
+    let carts = scan(d.path()).unwrap();
+    let stem = |folder: Option<&str>| {
+        let cart = carts.iter().find(|c| c.folder.as_deref() == folder);
+        cart.unwrap().stem.as_str()
+    };
+    assert_eq!(stem(None), "Super Mario World");
+    assert_eq!(stem(Some("Hacks")), "Super Mario World (Hacks)");
+    assert_eq!(stem(Some("Kaizo")), "super mario world (Kaizo)");
+}
+
+#[test]
+fn a_bin_file_in_a_loose_folder_has_to_be_segas() {
+    let d = tmp_root();
+    let mut sega = vec![0u8; 0x200];
+    sega[0x100..0x10f].copy_from_slice(b"SEGA MEGA DRIVE");
+    put(&d, "Homebrew/Good.bin", &sega);
+    put(&d, "Homebrew/Track 01.bin", &[0u8; 0x200]);
+    let carts = scan(d.path()).unwrap();
+    assert_eq!(carts.len(), 1);
+    assert_eq!(carts[0].platform, Platform::Genesis);
+}

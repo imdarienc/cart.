@@ -4,6 +4,7 @@ use slot_store::{Cart, Platform};
 
 fn cart(platform: Platform, stem: &str, label: bool) -> Cart {
     Cart {
+        folder: None,
         platform,
         stem: stem.into(),
         rom: format!("Games/X/{stem}.rom").into(),
@@ -58,6 +59,7 @@ fn main() {
         let (first, best) = time(5, || slot_ui::cart_face_with(c, None));
         println!("face handwritten {name}: first {first:.1} ms, best {best:.1} ms");
         let labelled = Cart {
+            folder: None,
             label: Some("Labels/X/label.png".into()),
             ..c.clone()
         };

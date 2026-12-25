@@ -90,6 +90,17 @@ impl Platform {
         }
     }
 
+    /// The system a file outside the systems' own folders is for, going by its extension. Other
+    /// systems use `.bin` too, so one of those has to say that it is Sega's.
+    pub fn of_file(path: &Path) -> Option<Platform> {
+        let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+        match ext.as_str() {
+            "gb" => Some(Platform::Gb),
+            "bin" => sega(path).then_some(Platform::Genesis),
+            _ => Platform::ALL.into_iter().find(|p| p.accepts(path)),
+        }
+    }
+
     pub fn picture(self) -> (u32, u32) {
         match self {
             Platform::Gba | Platform::Gbav => (240, 160),
@@ -142,4 +153,15 @@ impl Platform {
                     .any(|k| ext.eq_ignore_ascii_case(k))
             })
     }
+}
+
+fn sega(path: &Path) -> bool {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut mark = [0; 4];
+    std::fs::File::open(path)
+        .and_then(|mut f| {
+            f.seek(SeekFrom::Start(0x100))?;
+            f.read_exact(&mut mark)
+        })
+        .is_ok_and(|()| &mark == b"SEGA")
 }

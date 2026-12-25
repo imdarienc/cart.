@@ -8,6 +8,7 @@ use slot_ui::{
 
 fn cart(stem: &str, code: &str) -> Cart {
     Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: stem.into(),
         rom: format!("Games/GBA/{stem}.gba").into(),
@@ -421,6 +422,7 @@ fn the_baseos_cart_is_black_with_a_white_wordmark() {
 #[test]
 fn a_game_boy_cart_shows_its_own_board() {
     let gb = Cart {
+        folder: None,
         platform: Platform::Gb,
         rom: "Games/GB/Tetris.gb".into(),
         ..cart("Tetris", "")
@@ -465,4 +467,48 @@ fn a_gba_cart_keeps_the_gba_picker_geometry() {
         );
     }
     assert_eq!(slot_ui::seats(None), slot_ui::GBA_SEATS);
+}
+
+#[test]
+fn every_added_cart_opens_on_a_board_of_its_own() {
+    let mut seen: Vec<Vec<u8>> = Vec::new();
+    for shell in slot_ui::GbShell::ALL.into_iter().skip(2) {
+        let (platform, stem) = match shell {
+            slot_ui::GbShell::Nes => (Platform::Nes, "A (USA)"),
+            slot_ui::GbShell::Famicom => (Platform::Nes, "A (Japan)"),
+            slot_ui::GbShell::Snes => (Platform::Snes, "A (USA)"),
+            slot_ui::GbShell::SuperFamicom => (Platform::Snes, "A (Japan)"),
+            slot_ui::GbShell::Genesis => (Platform::Genesis, "A (USA)"),
+            slot_ui::GbShell::MegaDrive => (Platform::Genesis, "A (Japan)"),
+            _ => (Platform::GameGear, "A (USA)"),
+        };
+        let mut cart = cart(stem, "");
+        cart.platform = platform;
+        let board = board_face(&cart);
+        let seats = slot_ui::seats(Some(shell));
+        let (w, h) = shell.size();
+        assert_eq!((board.w, board.h), (w, h), "{shell:?}");
+        let whole = slot_ui::Placed {
+            x: 0.0,
+            y: 0.0,
+            w: w as f32,
+            h: h as f32,
+        };
+        for u in seats.socket_u {
+            let (x, y) = seats.at(whole, u, seats.socket_v);
+            for (dx, dy) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+                let at = (
+                    (x + dx * (seats.socket_size.0 - 1.0)) as u32,
+                    (y + dy * (seats.socket_size.1 - 1.0)) as u32,
+                );
+                let alpha = board.rgba[((at.1 * w + at.0) * 4 + 3) as usize];
+                assert!(
+                    alpha > 200,
+                    "{shell:?}: a socket hangs off its board at {at:?}"
+                );
+            }
+        }
+        assert!(!seen.contains(&board.rgba), "{shell:?} has another's board");
+        seen.push(board.rgba);
+    }
 }

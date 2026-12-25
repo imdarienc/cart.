@@ -1,6 +1,6 @@
 # Collections
 
-A collection is a shelf of games that you populate. It can mix Game Boy, Game Boy Color and Game Boy Advance games, and you can have as many as you like.
+A collection is a shelf of games that you populate. It can mix games from any system and folder, and you can have as many as you like.
 
 ## Browsing
 
@@ -11,7 +11,7 @@ Collections stack up behind Favorites. On the Favorites shelf, press <kbd>R2</kb
 Settings → General → Shelf Mode has two choices:
 
 - **All**: the system shelves as usual, with your collections stacked behind Favorites.
-- **Collections**: the system shelves are hidden and each collection is shown as its own shelf along with Recents and Favorites.
+- **Collections**: the system shelves are hidden and each collection is shown as its own shelf along with Recents, Favorites and [your own folders](shelf.md#your-own-folders).
 
 ## Adding games
 

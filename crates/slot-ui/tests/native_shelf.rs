@@ -7,6 +7,7 @@ fn carts(stems: &[&str]) -> Vec<Cart> {
     stems
         .iter()
         .map(|stem| Cart {
+            folder: None,
             platform: Platform::Gba,
             stem: (*stem).to_string(),
             rom: format!("Games/GBA/{stem}.gba").into(),

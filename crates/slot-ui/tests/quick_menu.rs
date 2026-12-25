@@ -68,6 +68,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Wallpaper Tint",
             "Shelf Mode",
             "Recents",
+            "Game Titles",
             "Wi-Fi",
             "Date & Time"
         ]

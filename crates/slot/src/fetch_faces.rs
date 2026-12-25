@@ -47,6 +47,7 @@ const EXAMPLE_LOGO: &[u8] = include_bytes!("../../../assets/fetch_example_logo.p
 
 pub fn example_faces() -> [CartFace; 2] {
     let cart = Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: "Apotris".into(),
         rom: PathBuf::from("Apotris.gba"),

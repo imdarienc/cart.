@@ -91,9 +91,12 @@ fn every_added_system_gets_a_label_its_own_size() {
         let asked = asked.into_inner().unwrap();
         assert_eq!(done, Some(1), "{platform:?} {asked:?}");
         assert!(
-            asked
-                .iter()
-                .all(|u| u.starts_with("https://raw.githubusercontent.com/libretro-thumbnails/")),
+            asked.iter().all(|u| [
+                "https://raw.githubusercontent.com/libretro-thumbnails/",
+                "https://raw.githubusercontent.com/Mikasway/floppy-art/",
+            ]
+            .iter()
+            .any(|host| u.starts_with(host))),
             "{asked:?}"
         );
         let label = std::fs::read(
@@ -106,6 +109,31 @@ fn every_added_system_gets_a_label_its_own_size() {
         let (_, w, h) = pixels(&label);
         assert_eq!((w, h), slot_ui::house_label::size(platform));
     }
+}
+
+/// A scan of the cartridge's own label is the label, and takes the place of an old crop of the box.
+#[test]
+fn a_scan_of_the_real_label_comes_before_the_box() {
+    let d = tempfile::tempdir().unwrap();
+    let games = slot_store::games_dir(d.path(), Platform::Snes);
+    std::fs::create_dir_all(&games).unwrap();
+    std::fs::write(games.join("Super Mario World.sfc"), "rom").unwrap();
+    let (w, h) = slot_ui::house_label::size(Platform::Snes);
+    let scan = encode(w / 2, h / 2, |_, _| [250, 250, 0, 255]);
+    let fetch = |url: &str| match url.contains("/floppy-art/") {
+        true => Ok(scan.clone()),
+        false => Ok(boxart()),
+    };
+    fetch_missing_with(
+        d.path(),
+        Kind::Real,
+        &ArtIndex::default(),
+        &fetch,
+        &|| false,
+        &mut |_| (),
+    );
+    let label = std::fs::read(d.path().join("Labels/SNES/Super Mario World.png")).unwrap();
+    assert!(share(&label, |p| p[0] > 200 && p[1] > 200 && p[2] < 40) > 0.99);
 }
 
 #[test]

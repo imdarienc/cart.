@@ -92,19 +92,18 @@ fn an_sp_build_has_no_nds_platform() {
 fn an_added_system_has_one_core_and_nothing_can_change_it() {
     use slot_store::Core;
     for (platform, core) in [
-        (Platform::Nes, Core::Fceumm),
-        (Platform::Snes, Core::Snes9x),
-        (Platform::Genesis, Core::GenesisPlusGx),
-        (Platform::GameGear, Core::GenesisPlusGx),
+        (Platform::Nes, [Core::Fceumm, Core::Nestopia]),
+        (Platform::Snes, [Core::Snes9x, Core::Supafaust]),
+        (Platform::Genesis, [Core::GenesisPlusGx, Core::PicoDrive]),
+        (Platform::GameGear, [Core::GenesisPlusGx, Core::Gearsystem]),
     ] {
         assert!(platform.added());
-        assert_eq!(Core::only(platform), Some(core));
+        assert_eq!(Core::pair(platform), core);
         let running: Vec<Core> = Core::ALL.into_iter().filter(|c| c.runs(platform)).collect();
-        assert_eq!(running, [core], "{platform:?}");
+        assert_eq!(running, core, "{platform:?}");
     }
     for platform in [Platform::Gba, Platform::Gbav, Platform::Gb, Platform::Gbc] {
         assert!(!platform.added());
-        assert_eq!(Core::only(platform), None);
         assert_eq!(
             Core::ALL.into_iter().filter(|c| c.runs(platform)).count(),
             2

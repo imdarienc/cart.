@@ -769,6 +769,7 @@ fn a_handwritten_cart_keeps_its_ink_and_skips_the_peel() {
 #[test]
 fn the_faces_of_a_cart_with_no_label_say_they_are_handwritten() {
     let cart = slot_store::Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: "Metroid Fusion".into(),
         rom: PathBuf::from("Games/GBA/Metroid Fusion.gba"),

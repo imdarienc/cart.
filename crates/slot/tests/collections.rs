@@ -842,3 +842,73 @@ fn the_remove_screen_draws_carts_whose_faces_are_already_wanted() {
         "the remove screen needs new faces {extra:?}"
     );
 }
+
+fn in_front(a: &App) -> String {
+    let rom = a.browsed_rom().expect("a game in front");
+    rom.file_stem().unwrap().to_string_lossy().into_owned()
+}
+
+fn folder_card() -> TempDir {
+    let d = card();
+    let games = d.path().join("Games");
+    for file in [
+        "GBA/Hacks/Zeta.gba",
+        "Hacks/Beta.gb",
+        "Pokemon Rom Hacks/Unbound (v2).gba",
+    ] {
+        let path = games.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, [0u8; 0x200]).unwrap();
+    }
+    d
+}
+
+#[test]
+fn a_folder_in_games_is_a_shelf_after_the_systems() {
+    let d = folder_card();
+    let mut a = boot_with(d.path(), SlotState::default());
+    go_to(&mut a, "Pokemon Rom Hacks");
+    assert_eq!(in_front(&a), "Unbound (v2)");
+    press(&mut a, Btn::L1);
+    assert_eq!(a.shelf_platform_name(), Some("Hacks"));
+    assert_eq!(in_front(&a), "Beta", "both Hacks folders share a shelf");
+    press(&mut a, Btn::Right);
+    assert_eq!(in_front(&a), "Zeta");
+    press(&mut a, Btn::Right);
+    assert_eq!(in_front(&a), "Beta");
+}
+
+#[test]
+fn a_game_in_a_folder_can_be_a_favorite_and_keeps_its_seat() {
+    let d = folder_card();
+    let state = SlotState {
+        favorites: vec![game(Platform::Gba, "Unbound (v2)")],
+        ..SlotState::default()
+    };
+    let mut a = boot_with(d.path(), state);
+    go_to(&mut a, "Favorites");
+    assert_eq!(in_front(&a), "Unbound (v2)");
+    go_to(&mut a, "Pokemon Rom Hacks");
+    a.flush_state();
+    drop(a);
+    let again = App::boot(d.path());
+    assert_eq!(again.shelf_platform_name(), Some("Pokemon Rom Hacks"));
+    assert_eq!(in_front(&again), "Unbound (v2)");
+}
+
+#[test]
+fn with_titles_off_a_jump_shows_only_its_letter() {
+    let d = bare_card();
+    for (game_titles, shown) in [(true, "Drill Dozer"), (false, "D")] {
+        let mut a = boot_with(
+            d.path(),
+            SlotState {
+                game_titles,
+                ..SlotState::default()
+            },
+        );
+        go_to(&mut a, "Game Boy Advance");
+        press(&mut a, Btn::Down);
+        assert_eq!(a.slot_text().as_deref(), Some(shown));
+    }
+}

@@ -413,6 +413,7 @@ pub struct LibretroCore {
     loaded: bool,
     state_size: Option<(usize, usize)>,
     takes_xy: bool,
+    erased_save: Option<u8>,
     _lib: Library,
 }
 
@@ -476,6 +477,12 @@ impl LibretroCore {
     /// Give the core X and Y as buttons of their own, instead of turning them into turbo.
     pub fn give_xy(&mut self) {
         self.takes_xy = true;
+    }
+
+    /// Fills the part of the save RAM that a shorter save doesn't reach with `erased`, for a save
+    /// written by a core that leaves out the unused end.
+    pub fn fill_short_saves(&mut self, erased: u8) {
+        self.erased_save = Some(erased);
     }
 
     pub fn options(&self) -> Vec<(String, String)> {
@@ -554,6 +561,7 @@ impl LibretroCore {
             loaded: false,
             state_size: None,
             takes_xy: false,
+            erased_save: None,
             _lib: lib,
         })
     }
@@ -726,11 +734,15 @@ impl RetroCore for LibretroCore {
     }
 
     fn load_save_ram(&mut self, data: &[u8]) -> Result<(), CoreError> {
+        let fill = self.erased_save;
         let Some(ram) = self.memory_mut(MEMORY_SAVE_RAM) else {
             return Err(CoreError::Unsupported("core exposes no save ram".into()));
         };
         let n = ram.len().min(data.len());
         ram[..n].copy_from_slice(&data[..n]);
+        if let Some(erased) = fill {
+            ram[n..].fill(erased);
+        }
         let rest = &data[n..];
         if let Some(rtc) = self.memory_mut(MEMORY_RTC) {
             let now = std::time::SystemTime::now()

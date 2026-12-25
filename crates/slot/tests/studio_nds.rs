@@ -5,6 +5,7 @@ use slot_store::{Cart, Platform};
 
 fn ds_cart() -> Cart {
     Cart {
+        folder: None,
         platform: Platform::Nds,
         stem: "Kart".into(),
         rom: "Games/NDS/Kart.nds".into(),

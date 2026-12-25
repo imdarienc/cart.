@@ -10,6 +10,10 @@ vars:
   FCEUMM_COMMIT: fb919fb6fa881aaa6279b765d480220579e5c606
   SNES9X_COMMIT: af870e0e46e02c64818d02db221040cc06d4aafc
   GENESIS_PLUS_GX_COMMIT: 51348f65738b0c75f4b8b4488fbc67645e3769af
+  NESTOPIA_COMMIT: d071ee07c39b5501bb7de5122beae05e11649fc6
+  SUPAFAUST_COMMIT: 642d1d1b6684aa7e306a02a89885f3f5456a5157
+  PICODRIVE_COMMIT: dbdec263599e9aed2a845899ee7e2c32ee74ef0c
+  GEARSYSTEM_COMMIT: bf08426d0e8a201105fcabe025935ffaa2b4ef72
   ANDROID_NDK:
     sh: echo "${ANDROID_NDK:-$HOME/Library/Android/sdk/ndk/30.0.15729638}"
   ANDROID_LIBS: vendor/android/arm64-v8a
@@ -226,8 +230,8 @@ tasks:
 
   core:added:host:
     desc: >-
-      Build the cores Cart adds for this host: FCEUmm, Snes9x and Genesis Plus GX, from the pinned sources
-      the device cores use
+      Build the cores Cart adds for this host, two for each system, from the pinned sources the device
+      cores use
     cmds:
       - task: core:added:one
         vars: { CORE: fceumm, COMMIT: '{{.FCEUMM_COMMIT}}', EXT: '{{if eq OS "darwin"}}dylib{{else}}so{{end}}' }
@@ -235,6 +239,14 @@ tasks:
         vars: { CORE: snes9x, COMMIT: '{{.SNES9X_COMMIT}}', EXT: '{{if eq OS "darwin"}}dylib{{else}}so{{end}}' }
       - task: core:added:one
         vars: { CORE: genesis_plus_gx, COMMIT: '{{.GENESIS_PLUS_GX_COMMIT}}', EXT: '{{if eq OS "darwin"}}dylib{{else}}so{{end}}' }
+      - task: core:added:one
+        vars: { CORE: nestopia, COMMIT: '{{.NESTOPIA_COMMIT}}', EXT: '{{if eq OS "darwin"}}dylib{{else}}so{{end}}' }
+      - task: core:added:one
+        vars: { CORE: supafaust, COMMIT: '{{.SUPAFAUST_COMMIT}}', EXT: '{{if eq OS "darwin"}}dylib{{else}}so{{end}}' }
+      - task: core:added:one
+        vars: { CORE: picodrive, COMMIT: '{{.PICODRIVE_COMMIT}}', EXT: '{{if eq OS "darwin"}}dylib{{else}}so{{end}}' }
+      - task: core:added:one
+        vars: { CORE: gearsystem, COMMIT: '{{.GEARSYSTEM_COMMIT}}', EXT: '{{if eq OS "darwin"}}dylib{{else}}so{{end}}' }
 
   core:added:one:
     internal: true
@@ -261,14 +273,14 @@ tasks:
         set -euo pipefail
         mkdir -p vendor
         rm -f vendor/{{.CORE}}-src.tar.gz vendor/{{.CORE}}-src.sha
-        curl -fsSL -o vendor/{{.CORE}}-src.tar.gz "$(sh cores/added.sh source {{.CORE}} {{.COMMIT}})"
+        sh cores/added.sh fetch {{.CORE}} {{.COMMIT}} vendor/{{.CORE}}-src.tar.gz
         tar -tzf vendor/{{.CORE}}-src.tar.gz | grep "^$(sh cores/added.sh top {{.CORE}} {{.COMMIT}})$" > /dev/null
         echo "{{.COMMIT}}" > vendor/{{.CORE}}-src.sha
 
   core:added:
     desc: >-
-      Build the aarch64 linux cores Cart adds, FCEUmm, Snes9x and Genesis Plus GX, from their pinned source
-      archives, which ship beside them as their licences ask
+      Build the aarch64 linux cores Cart adds, two for each system, from their pinned source archives,
+      which ship beside them as their licences ask
     cmds:
       - task: core:added:device
         vars: { CORE: fceumm, COMMIT: '{{.FCEUMM_COMMIT}}' }
@@ -276,6 +288,14 @@ tasks:
         vars: { CORE: snes9x, COMMIT: '{{.SNES9X_COMMIT}}' }
       - task: core:added:device
         vars: { CORE: genesis_plus_gx, COMMIT: '{{.GENESIS_PLUS_GX_COMMIT}}' }
+      - task: core:added:device
+        vars: { CORE: nestopia, COMMIT: '{{.NESTOPIA_COMMIT}}' }
+      - task: core:added:device
+        vars: { CORE: supafaust, COMMIT: '{{.SUPAFAUST_COMMIT}}' }
+      - task: core:added:device
+        vars: { CORE: picodrive, COMMIT: '{{.PICODRIVE_COMMIT}}' }
+      - task: core:added:device
+        vars: { CORE: gearsystem, COMMIT: '{{.GEARSYSTEM_COMMIT}}' }
 
   core:added:device:
     internal: true
@@ -306,7 +326,7 @@ tasks:
     cmds:
       - |
         set -euo pipefail
-        for core in fceumm snes9x genesis_plus_gx; do
+        for core in fceumm snes9x genesis_plus_gx nestopia supafaust picodrive gearsystem; do
           file "vendor/${core}_libretro.so" | grep -q aarch64
           sha="$(cat "vendor/${core}-src.sha")"
           mkdir -p "{{.OUT}}/System/licenses"
@@ -324,6 +344,7 @@ tasks:
     cmds:
       - rm -f {{.CORE}} {{.CORE}}.meta {{.GPSP_HOST}} {{.GAMBATTE_HOST}}
       - rm -f vendor/fceumm_libretro.* vendor/snes9x_libretro.* vendor/genesis_plus_gx_libretro.*
+      - rm -f vendor/nestopia_libretro.* vendor/supafaust_libretro.* vendor/picodrive_libretro.* vendor/gearsystem_libretro.*
       - task: core
 
   icons:
@@ -454,6 +475,7 @@ tasks:
       - cp target/release/slot {{.OUT}}/System/slot
       - cp {{.CORE}} {{.GPSP_HOST}} {{.GAMBATTE_HOST}} {{.OUT}}/System/
       - cp vendor/fceumm_libretro.dylib vendor/snes9x_libretro.dylib vendor/genesis_plus_gx_libretro.dylib {{.OUT}}/System/
+      - cp vendor/nestopia_libretro.dylib vendor/supafaust_libretro.dylib vendor/picodrive_libretro.dylib vendor/gearsystem_libretro.dylib {{.OUT}}/System/
       - cp -R web/dist {{.OUT}}/System/web
       - 'echo "dist ready at {{.OUT}}, copy its contents to SD2"'
 

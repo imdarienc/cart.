@@ -201,6 +201,7 @@ mod tests {
 
     fn cart(stem: &str) -> Cart {
         Cart {
+            folder: None,
             platform: Platform::Gba,
             stem: stem.into(),
             rom: "a.gba".into(),

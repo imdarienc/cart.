@@ -572,6 +572,7 @@ fn art_upload_over_a_label_learned_at_boot_shows_the_new_label() {
     );
     slot::label_cache::learn_stamps(root);
     let cart = slot_store::Cart {
+        folder: None,
         platform: Platform::Gba,
         stem: "Gamma".into(),
         rom: root.join("Games/GBA/Gamma.gba"),
@@ -752,4 +753,25 @@ fn gamebit_does_not_serve_ds_games() {
     let (status, body) = call(server.port(), "GET", "/api/games/NDS", b"");
     assert_ne!(status, 200, "{body}");
     server.stop();
+}
+
+#[test]
+fn a_game_in_a_folder_is_renamed_and_deleted_where_it_is() {
+    let (d, server) = start();
+    let port = server.port();
+    put(d.path(), "Games/Kaizo/Hard One.smc", b"rom");
+    put(d.path(), "Saves/SNES/Hard One.srm", b"save");
+    let (status, body) = call(port, "GET", "/api/games/SNES/0", b"");
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(json(&body)["folder"], "Kaizo");
+    assert_eq!(json(&body)["path"], "Kaizo/Hard One.smc");
+    let (status, body) = call(port, "GET", "/api/games/SNES/0/rom", b"");
+    assert_eq!((status, body.as_str()), (200, "rom"));
+    let (status, body) = call(port, "POST", "/api/games/SNES/0/rename?name=Harder", b"");
+    assert_eq!(status, 200, "{body}");
+    assert!(d.path().join("Games/Kaizo/Harder.smc").is_file());
+    assert!(d.path().join("Saves/SNES/Harder.srm").is_file());
+    let (status, body) = call(port, "DELETE", "/api/games/SNES/0?rom=Harder.smc", b"");
+    assert_eq!(status, 200, "{body}");
+    assert!(!d.path().join("Games/Kaizo/Harder.smc").exists());
 }

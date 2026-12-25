@@ -51,6 +51,7 @@ fn shelf_of(names: &[&str]) -> Shelf {
         names
             .iter()
             .map(|n| Cart {
+                folder: None,
                 platform: Platform::Gba,
                 stem: (*n).to_string(),
                 rom: format!("Games/GBA/{n}.gba").into(),

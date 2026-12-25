@@ -20,6 +20,9 @@ Skeuomorphic UI
 NES, Super Nintendo and Genesis cartridges
 :   Shaded from [RetroXR](https://github.com/RetroXR/RetroXR)'s measured models by Ryan McClelland, under GPL-3.0
 
+Labels for the added systems
+:   Scans from [ScreenScraper](https://www.screenscraper.fr) by way of [floppy-art](https://github.com/Mikasway/floppy-art), under CC BY-NC-SA 4.0. Fetch Art downloads them; they are not part of cart.
+
 </div>
 
 ## Software
@@ -27,7 +30,7 @@ NES, Super Nintendo and Genesis cartridges
 <div class="keys" markdown>
 
 Emulation
-:   [mGBA](https://mgba.io), [gpSP](https://github.com/libretro/gpsp), [Gambatte](https://github.com/libretro/gambatte-libretro), [FCEUmm](https://github.com/libretro/libretro-fceumm), [Snes9x](https://github.com/libretro/snes9x) and [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX)
+:   [mGBA](https://mgba.io), [gpSP](https://github.com/libretro/gpsp), [Gambatte](https://github.com/libretro/gambatte-libretro), [FCEUmm](https://github.com/libretro/libretro-fceumm), [Snes9x](https://github.com/libretro/snes9x), [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX), [Nestopia](https://github.com/libretro/nestopia), [Supafaust](https://github.com/libretro/supafaust), [PicoDrive](https://github.com/libretro/picodrive) and [Gearsystem](https://github.com/drhelius/Gearsystem)
 
 Underlying OS
 :   [BaseOS](https://github.com/pvaibhav/BaseOS) by [Prashant Vaibhav](https://github.com/pvaibhav)

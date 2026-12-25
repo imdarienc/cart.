@@ -379,6 +379,7 @@ mod tests {
     #[test]
     fn each_table_plastic_is_the_neutral_shell_blended_with_its_colour() {
         let pak = |platform: Platform, outline: Outline, colour: [u8; 3]| Cart {
+            folder: None,
             platform,
             stem: "Pak".to_string(),
             rom: std::path::PathBuf::new(),

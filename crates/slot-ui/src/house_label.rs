@@ -10,6 +10,17 @@ const GLANCE_H: usize = 16;
 const GLANCE_TOLERANCE: u8 = 16;
 const TAG_KEY: &str = "slot-label";
 
+/// The sizes of the added systems' labels in the build that cropped them from box art, untagged.
+pub const FIRST_ADDED_SIZES: [(u32, u32); 7] = [
+    (552, 896),
+    (1116, 532),
+    (800, 356),
+    (1024, 352),
+    (936, 756),
+    (1036, 716),
+    (984, 664),
+];
+
 pub const W: u32 = 1280;
 pub const H: u32 = 661;
 
@@ -380,7 +391,7 @@ pub fn untagged(png: &[u8]) -> Vec<u8> {
 }
 
 /// Below this share of a box showing, a crop of it no longer reads as that game.
-const SCENE_UNDER: f32 = 0.5;
+const SCENE_UNDER: f32 = 0.515;
 const BOX_TOP: f32 = 0.0;
 const SCENE_TOP: f32 = 0.42;
 
@@ -513,6 +524,30 @@ impl Label {
         })
     }
 
+    /// A scan of the label itself, shown whole: it is stretched the little it takes to fill the well.
+    /// `None` if that is more than a little.
+    pub fn scan(png: &[u8], kind: impl Into<CartKind>) -> Option<Label> {
+        const LITTLE: f32 = 1.12;
+        // Scans end in a sliver of the scanner's lid.
+        const TRIM: f32 = 0.006;
+        let (art, w, h) = art::decode_png_bytes(png)?;
+        let (lw, lh) = size(kind);
+        let off = (w as f32 / h as f32) / (lw as f32 / lh as f32);
+        if !(1.0 / LITTLE..=LITTLE).contains(&off) {
+            return None;
+        }
+        let mut rgba = art::stretch(&art, w, h, lw, lh, TRIM);
+        flatten(&mut rgba);
+        Some(Label {
+            logo: None,
+            lw,
+            lh,
+            deep: [0; 3],
+            band: None,
+            rgba,
+        })
+    }
+
     /// A label made from a game's box art. The title is at the top of nearly every box, so a crop
     /// keeps the top. Where the label is much wider than the box a crop would lose the title, so it
     /// is a scene from the middle of the box with the game's logo over it, as those carts have.
@@ -584,7 +619,10 @@ impl Label {
             let mut enc = png::Encoder::new(&mut out, self.lw, self.lh);
             enc.set_color(png::ColorType::Rgb);
             enc.set_depth(png::BitDepth::Eight);
-            if self.logo.is_some() {
+            if self.logo.is_none() {
+                enc.add_text_chunk(TAG_KEY.to_string(), "art".to_string())
+                    .expect("the tag is valid Latin-1");
+            } else {
                 let [r, g, b] = self.deep;
                 enc.add_text_chunk(TAG_KEY.to_string(), format!("logo {r:02x}{g:02x}{b:02x}"))
                     .expect("the tag is valid Latin-1");

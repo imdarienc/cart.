@@ -245,6 +245,9 @@ pub struct SlotState {
     pub shelf: Option<String>,
     pub shelf_cart: Option<Recent>,
     pub shelf_mode: ShelfMode,
+    /// Whether the shelf shows the title of the game in front as it moves, or only the letter
+    /// it jumped to.
+    pub game_titles: bool,
     pub collection: Option<String>,
     pub gba_video: bool,
 }
@@ -409,6 +412,7 @@ impl Default for SlotState {
             shelf: None,
             shelf_cart: None,
             shelf_mode: ShelfMode::All,
+            game_titles: true,
             collection: None,
             gba_video: false,
         }
@@ -517,6 +521,7 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
         s.shelf_cart.as_ref().map_or(String::new(), recent_key)
     ));
     text.push_str(&format!("shelf_mode={}\n", s.shelf_mode.key()));
+    text.push_str(&format!("game_titles={}\n", s.game_titles as u8));
     text.push_str(&format!(
         "collection={}\n",
         s.collection.as_deref().unwrap_or("")
@@ -563,6 +568,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut shelf = None;
     let mut shelf_cart = None;
     let mut shelf_mode = None;
+    let mut game_titles = None;
     let mut collection = None;
     let mut gba_video = None;
     for line in text.lines().filter(|l| !l.is_empty()) {
@@ -602,6 +608,7 @@ fn parse(text: &str) -> Option<SlotState> {
             "overlay_nds" => overlay_nds = overlay_name(value),
             "shelf" => shelf = Some(value.to_string()).filter(|v| !v.is_empty()),
             "shelf_cart" => shelf_cart = recent_value(value),
+            "game_titles" => game_titles = flag(value),
             "shelf_mode" => shelf_mode = ShelfMode::parse(value),
             "collection" => collection = Some(value.to_string()).filter(|v| !v.is_empty()),
             "gba_video" => gba_video = flag(value),
@@ -656,6 +663,7 @@ fn parse(text: &str) -> Option<SlotState> {
         favorites: Vec::new(),
         shelf,
         shelf_cart,
+        game_titles: game_titles.unwrap_or(fallback.game_titles),
         shelf_mode: shelf_mode.unwrap_or(fallback.shelf_mode),
         collection,
         gba_video: gba_video.unwrap_or(false),

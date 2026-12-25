@@ -167,6 +167,49 @@ fn pak_png(shell: GbShell) -> (&'static [u8], &'static [u8]) {
     }
 }
 
+/// The inside of an added system's cart, and the board in it. `tools/added_carts` drew them.
+fn added_inside(shell: GbShell) -> Option<(&'static [u8], &'static [u8])> {
+    macro_rules! drawn {
+        ($name:literal) => {
+            Some((
+                include_bytes!(concat!("../../../assets/", $name, "_interior.png")),
+                include_bytes!(concat!("../../../assets/", $name, "_board.png")),
+            ))
+        };
+    }
+    match shell {
+        GbShell::Notched | GbShell::Rounded => None,
+        GbShell::Nes => drawn!("nes"),
+        GbShell::Famicom => drawn!("famicom"),
+        GbShell::Snes => drawn!("snes"),
+        GbShell::SuperFamicom => drawn!("sfc"),
+        GbShell::Genesis => drawn!("genesis"),
+        GbShell::MegaDrive => drawn!("megadrive"),
+        GbShell::GameGear => drawn!("gg"),
+    }
+}
+
+/// The back half of a pak, from the inside.
+pub fn pak_interior(shell: GbShell) -> &'static [u8] {
+    static PAINT: [OnceLock<Vec<u8>>; GbShell::COUNT] = [const { OnceLock::new() }; GbShell::COUNT];
+    let (w, h) = shell.size();
+    match added_inside(shell) {
+        Some((interior, _)) => load(interior, w, h, &PAINT[shell as usize]),
+        None if shell == GbShell::Rounded => gbc_interior(),
+        None => gb_interior(),
+    }
+}
+
+/// A pak's board, with its two sockets empty.
+pub fn pak_board(shell: GbShell) -> &'static [u8] {
+    static PAINT: [OnceLock<Vec<u8>>; GbShell::COUNT] = [const { OnceLock::new() }; GbShell::COUNT];
+    let (w, h) = shell.size();
+    match added_inside(shell) {
+        Some((_, board)) => load(board, w, h, &PAINT[shell as usize]),
+        None => gb_board_empty(),
+    }
+}
+
 /// The template of a pak: its alpha is the cart's outline.
 pub fn pak_cart(shell: GbShell) -> &'static [u8] {
     static PAINT: [OnceLock<Vec<u8>>; GbShell::COUNT] = [const { OnceLock::new() }; GbShell::COUNT];
