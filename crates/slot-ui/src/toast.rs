@@ -15,6 +15,7 @@ pub enum Toast {
     ShotFailed,
     NeedsGpsp,
     NeedsMgba,
+    NeedsLockOnChip,
     NoLink,
     NoWifi,
     LinkEnded,
@@ -45,7 +46,7 @@ pub enum Toast {
 }
 
 impl Toast {
-    const FIXED: [Toast; 32] = [
+    const FIXED: [Toast; 33] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::GameReset,
@@ -53,6 +54,7 @@ impl Toast {
         Toast::ShotFailed,
         Toast::NeedsGpsp,
         Toast::NeedsMgba,
+        Toast::NeedsLockOnChip,
         Toast::NoLink,
         Toast::NoWifi,
         Toast::LinkEnded,
@@ -119,7 +121,7 @@ impl Toast {
     pub fn hold_ms(self) -> crate::hud::Millis {
         match self {
             Toast::CardRepaired | Toast::CardRepairFailed => REPAIR_HOLD_MS,
-            Toast::Duplicate(_) | Toast::Achievement => WARNING_HOLD_MS,
+            Toast::Duplicate(_) | Toast::Achievement | Toast::NeedsLockOnChip => WARNING_HOLD_MS,
             Toast::TintOff | Toast::TintLow | Toast::TintMedium | Toast::TintHigh => TINT_HOLD_MS,
             _ => crate::hud::HUD_MS,
         }
@@ -153,6 +155,7 @@ impl Toast {
             Toast::ShotFailed => "Screenshot Failed",
             Toast::NeedsGpsp => "Please switch to gpSP",
             Toast::NeedsMgba => "Please switch to mGBA",
+            Toast::NeedsLockOnChip => "Needs BIOS/sk2chip.bin",
             Toast::NoLink => "No link support",
             Toast::NoWifi => "This device has no Wi-Fi",
             Toast::LinkEnded => "Link ended",

@@ -9,10 +9,11 @@ use slot_power::{Battery, Charge, LedState, LidPolicy, Power, RepairResult};
 use slot_retro::LinkChannel;
 use slot_store::{
     format_stamp, parse_stamp, read_slot_state, scan, write_slot_state, BezelPick, Cart,
-    Collection, Core, GbColors, Platform, Recent, Scale, Shader, ShelfMode, ShotDir, ShotEntry,
-    SlotState, StateEntry, StateRing, Stretch, WallpaperPick, WallpaperTint, BLUE_LIGHT_MAX,
-    BRIGHTNESS_MAX, DIM_MAX, RING_MAX, SUNLIGHT_MAX, VOLUME_MAX,
+    Collection, Core, GbColors, LockOn, Platform, Recent, Scale, Shader, ShelfMode, ShotDir,
+    ShotEntry, SlotState, StateEntry, StateRing, Stretch, WallpaperPick, WallpaperTint,
+    BLUE_LIGHT_MAX, BRIGHTNESS_MAX, DIM_MAX, RING_MAX, SUNLIGHT_MAX, VOLUME_MAX,
 };
+use slot_ui::lock_on::{self, Skin};
 use slot_ui::{
     board_from_shaped, draw_empty_slot, draw_footer, draw_ground, draw_sticker, ease, footer_ink,
     grown, lid_at, lid_from_shaped, lift_of, repeat_gap, seats, shelf_cart_shaped, BezelArt,
@@ -38,7 +39,8 @@ use crate::link_radio::{radio_jobs, LinkRole, RadioJob, RadioJobs};
 use crate::link_screen::LinkSprites;
 use crate::link_start::{link_port, LinkFail, LinkProgress, LinkStarter, LinkStep};
 use crate::loading_mark::LoadingMark;
-use crate::persist::{self, Snapshot};
+use crate::lock_scene::{self, End, LockScene};
+use crate::persist::{self, Names, Snapshot};
 use crate::print_scene::{print_draws, Cue, PrintArtState, PrintFrame, PrintTextures};
 use crate::romm::{no_romm_jobs, PairFail, RommEvent, RommJob, RommJobs};
 use crate::server::{ServerNet, ServerPaper, ServerSession};
@@ -143,6 +145,9 @@ pub const UNDO_GRACE_MS: Millis = 30_000;
 pub const LINK_LOST_MS: Millis = 2000;
 
 const PLAY_HOLD_MS: Millis = 500;
+
+/// Two carts are taller than one, so they take longer to go into the slot and to come out.
+const PAIR_FLY_RATE: f32 = 0.72;
 
 const SHUTDOWN_SHOW_MS: Millis = 250;
 
@@ -678,6 +683,15 @@ pub struct App {
     core_picker: Option<CorePicker>,
     /// The cart in front, turned over or on its way.
     turn: Option<CartTurn>,
+    lock: Option<LockScene>,
+    /// What fits on the Sonic & Knuckles at the front of the shelf, and which one that is.
+    lock_ons: Vec<LockOn>,
+    lock_ons_for: Option<(Platform, String)>,
+    /// The cart in the top of the one that is playing.
+    locked: Option<LockOn>,
+    lock_drop_at: Option<Millis>,
+    lock_tops: HashMap<String, TexId>,
+    lock_flap: Option<TexId>,
     edit: Option<crate::editing::Edit>,
     picking_faces: Option<[[(TexId, u32); 8]; 2]>,
     heading_face: Option<(TexId, u32, u32)>,
@@ -1219,6 +1233,13 @@ impl App {
             repair_faces: Vec::new(),
             core_picker: None,
             turn: None,
+            lock: None,
+            lock_ons: Vec::new(),
+            lock_ons_for: None,
+            locked: None,
+            lock_drop_at: None,
+            lock_tops: HashMap::new(),
+            lock_flap: None,
             edit: None,
             picking_faces: None,
             heading_face: None,
@@ -1483,11 +1504,12 @@ impl App {
         self.state.cart_platform = None;
         self.name_pending = true;
         self.persist_soon();
+        let states = self.states_left_by(stem, platform);
         let (Some(root), Some(platform)) = (&self.root, platform) else {
             return;
         };
         let core = slot_store::core_for_platform(root, stem, platform, self.state.gb_core);
-        let ring = StateRing::new(root, platform, core, stem);
+        let ring = StateRing::new(root, platform, core, &states);
         match ring.retire_resume(&format_stamp(self.wall_secs())) {
             Ok(Some(to)) => eprintln!("slot: resume: moved {stem}'s state to {}", to.display()),
             Ok(None) => {}
@@ -1596,6 +1618,7 @@ impl App {
             && matches!(self.phase, Phase::Shelf)
             && self.core_picker.is_none()
             && self.turn.is_none()
+            && self.lock.is_none()
             && self.studio.is_none()
             && self.keyboard.is_none()
             && self.game_menu.is_none()
@@ -1619,7 +1642,9 @@ impl App {
         match self.phase {
             Phase::SetClock { .. } => true,
             Phase::QuickMenu { .. } => vertical,
-            Phase::Shelf => vertical && self.core_picker.is_none() && self.turn.is_none(),
+            Phase::Shelf => {
+                vertical && self.core_picker.is_none() && self.turn.is_none() && self.lock.is_none()
+            }
             Phase::Polaroids { .. } if self.guide.is_some() => true,
             Phase::Polaroids { .. } => match self.shot_viewer.as_ref().map(ShotViewer::mode) {
                 Some(ShotMode::Grid) => true,
@@ -3994,6 +4019,7 @@ impl App {
             || self.shutting_down();
         let shelf = matches!(self.phase, Phase::Shelf)
             && self.core_picker.is_none()
+            && self.lock.is_none()
             && !self.repair_prompt
             && self.reset_prompt.is_none()
             && self.studio.is_none()
@@ -4862,7 +4888,9 @@ impl App {
             match action {
                 _ if self.turn.is_some() => {}
                 Action::GbaDown(Btn::Y) if self.edit.is_none() => self.press = Some((Btn::Y, now)),
-                Action::GbaDown(Btn::B) if self.edit.is_none() && self.state.gold_stickers => {
+                Action::GbaDown(Btn::B)
+                    if self.edit.is_none() && self.lock.is_none() && self.state.gold_stickers =>
+                {
                     self.press = Some((Btn::B, now))
                 }
                 Action::GbaUp(Btn::Y | Btn::B) | Action::FavoriteHold => self.press = None,
@@ -4872,6 +4900,7 @@ impl App {
         match self.phase {
             Phase::Shelf => match action {
                 _ if self.turn.is_some() => self.turn_input(action),
+                _ if self.lock.is_some() => self.lock_input(action),
                 Action::SelectHold if self.core_picker.is_none() && self.studio.is_none() => {
                     if self.edit.is_none() {
                         let mut edit = crate::editing::Edit::selecting();
@@ -4940,11 +4969,11 @@ impl App {
                 }
                 Action::GbaUp(Btn::A) => {
                     if self.play_held.take().is_some() && !self.unwrap_seated() {
-                        self.insert_or_blow(false);
+                        self.play(false);
                     }
                 }
                 Action::Insert if !self.unwrap_seated() => {
-                    self.insert_or_blow(false);
+                    self.play(false);
                 }
                 _ => {}
             },
@@ -5884,6 +5913,7 @@ impl App {
         if self.core_picker.is_some_and(|p| p.finished(now)) {
             self.core_picker = None;
         }
+        self.tick_lock(now);
         if !self.on_shelf() {
             self.shelf_mut().release_hold();
             self.press = None;
@@ -5966,6 +5996,7 @@ impl App {
                 self.link_loaded = None;
             }
             self.record_cart(seated);
+            self.pull_apart();
         }
         self.step_screen(dt);
         self.step_footer(dt);
@@ -6428,7 +6459,7 @@ impl App {
         if let Some(h) = self.pending_save.take() {
             let _ = h.join();
         }
-        let ring = StateRing::new(root, self.platform, self.core, stem);
+        let ring = StateRing::new(root, self.platform, self.core, &self.names(stem).states);
         match ring.retire_resume(&format_stamp(self.wall_secs())) {
             Ok(Some(to)) => eprintln!(
                 "slot: resume: {} refused this state, moved it to {}",
@@ -6545,6 +6576,9 @@ impl App {
     }
 
     fn ds_fly_rates(&self) -> (f32, f32) {
+        if self.locked.is_some() {
+            return (PAIR_FLY_RATE, PAIR_FLY_RATE);
+        }
         match self.two_panels && self.ds_seated() {
             true => (SEATED_AT / DS_INSERT_FLY_S, EJECT_S / DS_EJECT_FLY_S),
             false => (1.0, 1.0),
@@ -6979,6 +7013,10 @@ impl App {
                 self.draw_background(out);
                 match (self.core_picker_shown(), self.selected_stem()) {
                     _ if self.turn.is_some() => self.draw_turned(out),
+                    (None, Some(stem)) if self.lock.is_some() => {
+                        self.draw_row_behind_pair(stem, 0.0, out);
+                        draw_empty_slot(self.canvas(), self.slot_faces, out);
+                    }
                     (Some(picker), Some(stem)) => {
                         let open = ease(picker.openness(self.now()));
                         let dim = 1.0 + (CORE_PICKER_DIM - 1.0) * open;
@@ -7038,6 +7076,9 @@ impl App {
                         slot_ui::draw_wifi_icon(self.canvas(), self.gauge(), self.wifi_face(), out);
                     }
                 }
+                if let Some(pose) = self.lock_pose() {
+                    slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, pose.legends, out);
+                }
                 if let Some(picker) = self.core_picker_shown() {
                     let lift = lift_of(picker.openness(self.now()));
                     slot_ui::draw_plugged_slot(self.canvas(), self.plugged_face, lift, out);
@@ -7068,15 +7109,13 @@ impl App {
             Phase::Inserting { cart, resumed, .. } => {
                 if !resumed {
                     self.draw_background(out);
-                    self.shelf()
-                        .draw_row(self.canvas(), Some(cart), 0.0, self.seat(), 1.0, out);
+                    self.draw_row_behind(cart, out);
                 }
                 self.chrome(cart, 0.0, out);
             }
             Phase::Ejecting { cart, .. } => {
                 self.draw_background(out);
-                self.shelf()
-                    .draw_row(self.canvas(), Some(cart), 0.0, self.seat(), 1.0, out);
+                self.draw_row_behind(cart, out);
                 self.chrome(cart, 0.0, out);
             }
             Phase::Playing { cart } if self.screen < 1.0 => {
@@ -7175,6 +7214,9 @@ impl App {
         if let Some(picker) = self.core_picker_shown() {
             self.draw_core_picker(&picker, out);
         }
+        if let Some(pose) = self.lock_pose() {
+            self.draw_lock(&pose, out);
+        }
         if let Some(menu) = self.game_menu {
             self.draw_game_menu(menu, out);
         }
@@ -7190,7 +7232,10 @@ impl App {
     }
 
     pub fn shelf_shake(&self) -> f32 {
-        self.shake_when(self.on_shelf() && self.core_picker.is_none(), self.now())
+        self.shake_when(
+            self.on_shelf() && self.core_picker.is_none() && self.lock.is_none(),
+            self.now(),
+        )
     }
 
     fn shake_when(&self, mine: bool, now: Millis) -> f32 {
@@ -7290,6 +7335,7 @@ impl App {
             over: true,
             behind: self.shelf().behind(stem),
             slot: self.slot_faces_for(stem),
+            top: self.locked_skin(),
             canvas: self.canvas(),
         }
         .draw(out);
@@ -8715,6 +8761,7 @@ impl App {
                 ),
             behind: self.shelf().behind(stem),
             slot: self.slot_faces_for(stem),
+            top: self.locked_skin(),
             canvas: self.canvas(),
         }
         .draw(out);
@@ -9173,6 +9220,8 @@ impl App {
             return;
         };
         self.seated_platform = Some(platform);
+        self.find_lock_ons();
+        self.locked = self.lock_choice().map(|i| self.lock_ons[i].clone());
         eprintln!(
             "slot: launch: insert {cart} at {:.1} ms",
             crate::boot_time::ms()
@@ -9209,7 +9258,8 @@ impl App {
             return;
         }
         if self.now().saturating_sub(at) >= PLAY_HOLD_MS && !self.unwrap_seated() {
-            self.insert_or_blow(true);
+            self.play_held = None;
+            self.play(true);
         }
     }
 
@@ -9257,11 +9307,11 @@ impl App {
         let got = began.elapsed();
         self.state_writer.flush();
         let flushed = began.elapsed();
-        let (root, platform, core, stem, slot) = (
+        let (root, platform, core, names, slot) = (
             root.clone(),
             self.platform,
             self.core,
-            stem.to_owned(),
+            self.names(stem),
             self.state.clone(),
         );
         let card_writes = self.card_writes.clone();
@@ -9270,7 +9320,7 @@ impl App {
                 &root,
                 platform,
                 core,
-                &stem,
+                names,
                 state.as_deref(),
                 sav.as_deref(),
                 &slot,
@@ -9340,6 +9390,7 @@ impl App {
         self.close_game_menu();
         self.core_picker = None;
         self.turn = None;
+        self.lock = None;
         self.keyboard = None;
         self.forget_prompt = false;
         self.shot_wanted = false;
@@ -9421,6 +9472,225 @@ impl App {
         self.restarting = true;
         self.act_at = self.now() + SHUTDOWN_SHOW_MS;
         self.set_led(LedState::Off);
+    }
+
+    /// A on the shelf. Sonic & Knuckles opens its lid first when there is a game to put in it.
+    fn play(&mut self, clean: bool) {
+        if !self.on_shelf() || self.lock.is_some() {
+            return;
+        }
+        self.find_lock_ons();
+        if self.lock_ons.is_empty() {
+            return self.insert_or_blow(clean);
+        }
+        let at = self.lock_choice().unwrap_or(0);
+        let now = self.now();
+        self.lock = Some(LockScene::open(self.lock_ons.len(), Some(at), clean, now));
+        self.shelf_mut().release_hold();
+        self.play_held = None;
+        self.refusal = None;
+    }
+
+    /// Looks for what fits on the cart at the front, once each time another one comes there.
+    fn find_lock_ons(&mut self) {
+        let known = match (&self.lock_ons_for, self.selected_cart()) {
+            (Some((platform, stem)), Some(c)) => c.platform == *platform && c.stem == *stem,
+            (None, None) => true,
+            _ => false,
+        };
+        if known {
+            return;
+        }
+        let front = self.selected_key();
+        self.lock_ons = match (&self.root, self.selected_cart()) {
+            (Some(root), Some(cart)) if slot_store::takes_lock_on(cart) => {
+                let carts: Vec<&Cart> = self.carts().collect();
+                slot_store::lock_ons(root, carts.iter().copied())
+            }
+            _ => Vec::new(),
+        };
+        self.lock_ons_for = front;
+    }
+
+    fn lock_choice(&self) -> Option<usize> {
+        let stem = self.state.lock_on.as_ref()?;
+        self.lock_ons
+            .iter()
+            .position(|l| l.cart.stem == *stem && l.playable())
+    }
+
+    fn lock_input(&mut self, action: Action) {
+        let press = match action {
+            Action::GbaDown(Btn::Left) | Action::ShelfLeft => lock_scene::Press::Left,
+            Action::GbaDown(Btn::Right) | Action::ShelfRight => lock_scene::Press::Right,
+            Action::GbaDown(Btn::A) => lock_scene::Press::Choose,
+            Action::GbaDown(Btn::B) => lock_scene::Press::Back,
+            _ => return,
+        };
+        let now = self.now();
+        let Some(lock) = &mut self.lock else {
+            return;
+        };
+        let playable = lock.at().is_none_or(|i| self.lock_ons[i].playable());
+        match lock.press(press, playable, now) {
+            lock_scene::Outcome::Nothing => {}
+            lock_scene::Outcome::Drop => self.lock_drop_at = Some(now),
+            lock_scene::Outcome::Refused => self.hud.toast(Toast::NeedsLockOnChip, now),
+        }
+    }
+
+    fn tick_lock(&mut self, now: Millis) {
+        if self.lock.as_mut().is_some_and(|l| l.drop_chosen(now)) {
+            self.lock_drop_at = Some(now);
+        }
+        // The click is early in its recording, so it starts before the cart is down.
+        let lead = (Sfx::Insert.lead() * 1000.0) as Millis;
+        let due = |at: Millis| now >= at + lock_scene::DROP_MS.saturating_sub(lead);
+        if self.lock_drop_at.is_some_and(due) {
+            self.lock_drop_at = None;
+            self.sfx = Some(Sfx::Insert);
+        }
+        let Some((end, clean)) = self.lock.and_then(|l| Some((l.end(now)?, l.clean))) else {
+            return;
+        };
+        self.lock = None;
+        match end {
+            End::Shelf => self.locked = None,
+            End::Insert(at) => {
+                self.state.lock_on = at.map(|i| self.lock_ons[i].cart.stem.clone());
+                self.insert(clean);
+            }
+        }
+    }
+
+    /// Takes the pair apart once it is out of the slot.
+    fn pull_apart(&mut self) {
+        let Some(locked) = self.locked.as_ref().filter(|_| self.on_shelf()) else {
+            return;
+        };
+        let at = self.lock_ons.iter().position(|l| l == locked);
+        match at.filter(|_| self.lock_ons_for == self.selected_key()) {
+            Some(at) => {
+                self.lock = Some(LockScene::pull(self.lock_ons.len(), at, self.now()));
+                self.sfx = Some(Sfx::Eject);
+            }
+            None => self.locked = None,
+        }
+    }
+
+    fn selected_key(&self) -> Option<(Platform, String)> {
+        self.selected_cart().map(|c| (c.platform, c.stem.clone()))
+    }
+
+    /// The cart in the top of the one that is playing.
+    pub fn locked(&self) -> Option<&LockOn> {
+        self.locked.as_ref()
+    }
+
+    /// The names the game in the slot keeps its states and its save under.
+    pub fn names(&self, stem: &str) -> Names {
+        match &self.locked {
+            Some(l) => Names {
+                states: l.states_stem(stem),
+                save: l.save_stem(stem).to_owned(),
+            },
+            None => Names::from(stem),
+        }
+    }
+
+    /// The name of the states of a game that was playing when the program last ended.
+    fn states_left_by(&self, stem: &str, platform: Option<Platform>) -> String {
+        let find = |stem: &str| {
+            self.carts()
+                .find(|c| c.stem == stem && platform.is_none_or(|p| c.platform == p))
+        };
+        let pair = self.root.as_ref().zip(self.state.lock_on.as_ref());
+        pair.filter(|_| find(stem).is_some_and(slot_store::takes_lock_on))
+            .and_then(|(root, top)| {
+                let carts: Vec<&Cart> = self.carts().collect();
+                slot_store::lock_ons(root, carts.iter().copied())
+                    .into_iter()
+                    .find(|l| l.cart.stem == *top && l.playable())
+            })
+            .map_or_else(|| stem.to_owned(), |l| l.states_stem(stem))
+    }
+
+    /// What fits on the cart at the front of the shelf, whose pictures its open lid needs.
+    pub fn lock_ons(&mut self) -> &[LockOn] {
+        self.find_lock_ons();
+        &self.lock_ons
+    }
+
+    pub fn set_lock_faces(&mut self, flap: TexId, tops: HashMap<String, TexId>) {
+        self.lock_flap = Some(flap);
+        self.lock_tops = tops;
+    }
+
+    pub fn lock_scene(&self) -> Option<&LockScene> {
+        self.lock.as_ref()
+    }
+
+    fn lock_pose(&self) -> Option<lock_scene::Pose> {
+        self.lock.map(|l| l.pose(self.now()))
+    }
+
+    fn lock_skin(&self, i: usize) -> Skin<'_> {
+        let cart = &self.lock_ons[i].cart;
+        Skin {
+            cart,
+            face: self.lock_tops.get(&cart.stem).copied(),
+        }
+    }
+
+    fn locked_skin(&self) -> Option<(Skin<'_>, Option<TexId>)> {
+        let cart = &self.locked.as_ref()?.cart;
+        let face = self.lock_tops.get(&cart.stem).copied();
+        Some((Skin { cart, face }, self.lock_flap))
+    }
+
+    /// The other carts on the shelf, while one goes into the slot or comes out of it.
+    fn draw_row_behind(&self, stem: &str, out: &mut Vec<Draw>) {
+        match self.locked {
+            Some(_) => self.draw_row_behind_pair(stem, self.seat(), out),
+            None => self
+                .shelf()
+                .draw_row(self.canvas(), Some(stem), 0.0, self.seat(), 1.0, out),
+        }
+    }
+
+    /// They stand back while the lid is open, and go from there as the pair goes into the slot.
+    fn draw_row_behind_pair(&self, stem: &str, seat: f32, out: &mut Vec<Draw>) {
+        let open = self.lock_pose().map_or(1.0, |p| p.open);
+        self.shelf().draw_row(
+            self.canvas(),
+            Some(stem),
+            0.0,
+            CORE_PICKER_RECEDE * open + (1.0 - CORE_PICKER_RECEDE) * seat,
+            1.0 + (CORE_PICKER_DIM - 1.0) * open,
+            out,
+        );
+    }
+
+    fn draw_lock(&self, pose: &lock_scene::Pose, out: &mut Vec<Draw>) {
+        let canvas = self.canvas();
+        let Some((cart, face)) = self.selected_stem().and_then(|s| self.shelf().find(s)) else {
+            return;
+        };
+        let (rest, scale) = self.shelf().selected_at(canvas);
+        let shell = self.shelf().selected_shell();
+        let shelf = shelf_cart_shaped(canvas, shell, rest, scale);
+        let mut base = lock_on::base_at(canvas, shelf, pose.open);
+        base.y += pose.bump;
+        lock_on::draw_flap(base, self.lock_flap, pose.lid, 1.0, out);
+        for (i, top) in pose.tops.into_iter().flatten() {
+            lock_on::draw_top(canvas, base, self.lock_skin(i), top, 1.0, out);
+        }
+        let behind = self.shelf().behind(&cart.stem);
+        lock_on::draw_base(base, Skin { cart, face }, behind, 1.0, out);
+        let legends = &self.core_legend_faces[self.light() as usize];
+        if !legends.is_empty() && pose.legends > 0.0 {
+            self.draw_spread_legends(legends, self.legend_y(), pose.legends, out);
+        }
     }
 
     fn open_core_picker(&mut self) {
@@ -9687,6 +9957,10 @@ impl App {
             };
             self.set_update(Some(UpdateState::Notice(NetNotice::NoNetwork)));
         }
+    }
+
+    pub fn core_stale(&self) -> bool {
+        self.core_stale
     }
 
     pub fn take_core_stale(&mut self) -> bool {
@@ -11976,6 +12250,7 @@ impl App {
         self.rename_shelf();
         self.remark();
         self.core_stale = true;
+        self.lock_ons_for = None;
         self.rescanned = true;
     }
 
@@ -13269,6 +13544,7 @@ impl App {
             let kind = self.update_chosen().unwrap_or(Kind::Slot);
             let cart = cart_for(kind);
             SlotChrome {
+                top: None,
                 cart: &cart,
                 face: Some(scene.carts[kind.index()].face),
                 rest: canvas.centred(CART_W as f32),
@@ -13880,15 +14156,15 @@ impl App {
                 None => return,
             }
         };
-        let (root, platform, core, cart) =
-            (root.clone(), self.platform, self.core, cart.to_owned());
+        let (root, platform, core, names) =
+            (root.clone(), self.platform, self.core, self.names(cart));
         let failing = self.card_writes.clone();
         let write = move || {
             let written = persist::flush(
                 &root,
                 platform,
                 core,
-                &cart,
+                names,
                 state.as_deref(),
                 sav.as_deref(),
             );
@@ -13924,7 +14200,7 @@ impl App {
             root,
             self.platform,
             self.core,
-            cart,
+            self.names(cart),
             state.as_deref(),
             sav.as_deref(),
         );
@@ -13938,7 +14214,8 @@ impl App {
         let (Some(root), Some(cart)) = (&self.root, self.seated()) else {
             return None;
         };
-        Some(StateRing::new(root, self.platform, self.core, cart))
+        let states = self.names(cart).states;
+        Some(StateRing::new(root, self.platform, self.core, &states))
     }
 
     fn seated(&self) -> Option<&str> {

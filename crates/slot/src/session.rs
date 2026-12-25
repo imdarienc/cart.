@@ -611,7 +611,8 @@ impl Session {
             .set_video_mode(crate::video_mode::video_mode_for(&self.root, stem));
         self.app.set_link_loaded(serial);
         let root = self.root.clone();
-        let stem = stem.to_owned();
+        let names = self.app.names(stem);
+        let locked = self.app.locked().cloned();
         let clean = self.app.starting_clean();
         let player = self.app.link_player();
         let chosen = self.app.gb_colors();
@@ -621,14 +622,18 @@ impl Session {
             .spawn(move || {
                 let resume = match clean {
                     true => Ok(None),
-                    false => persist::read_resume(&root, platform, core, &stem),
+                    false => persist::read_resume(&root, platform, core, &names.states),
                 };
                 launch("resume state read");
+                let rom = match locked {
+                    Some(locked) => persist::write_pair(&root, &rom, &locked),
+                    None => rom,
+                };
                 let palette = crate::core::palette_for(chosen, platform, &rom, player);
                 let mut opened = open_core(&root, core, platform, serial, colour, palette, player);
                 crate::core::apply_game_boy_player(&mut *opened.core, core, platform, &rom);
                 launch("core opened");
-                let sav = persist::read_sav(&root, platform, &stem);
+                let sav = persist::read_sav(&root, platform, &names.save);
                 launch("save read");
                 Loaded {
                     opened,
@@ -680,7 +685,7 @@ impl Session {
                     host: crate::cheevos::host(),
                     account,
                     platform: loaded.platform,
-                    stem: cart.stem.clone(),
+                    stem: self.app.names(&cart.stem).states,
                     rom: rom.clone(),
                 })
             });

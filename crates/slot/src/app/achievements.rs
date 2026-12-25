@@ -142,10 +142,15 @@ impl App {
             return;
         };
         let (platform, stem) = (cart.platform, cart.stem.clone());
-        let record = self
-            .root
-            .as_ref()
-            .and_then(|root| Record::load(root, platform, &stem));
+        self.find_lock_ons();
+        // Sonic & Knuckles also shows what was earned with another cart in its top.
+        let pairs = self.lock_ons.iter().map(|l| l.states_stem(&stem));
+        let record = self.root.as_ref().and_then(|root| {
+            std::iter::once(stem.clone())
+                .chain(pairs)
+                .filter_map(|name| Record::load(root, platform, &name))
+                .reduce(Record::join)
+        });
         self.turn = Some(CartTurn::new(platform, stem, record));
         self.shelf_mut().release_hold();
         self.play_held = None;

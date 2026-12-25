@@ -73,6 +73,14 @@ impl Record {
         }
     }
 
+    /// Adds what was earned in another game to this one, for a cart that is part of both.
+    pub fn join(mut self, other: Record) -> Record {
+        self.game = self.game.max(other.game);
+        self.total += other.total;
+        self.unlocked.extend(other.unlocked);
+        self
+    }
+
     pub fn load(root: &Path, platform: Platform, stem: &str) -> Option<Record> {
         let bytes = fs::read(path(root, platform, stem)).ok()?;
         let v: Value = serde_json::from_slice(&bytes).ok()?;

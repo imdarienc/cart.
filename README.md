@@ -48,6 +48,10 @@ Any other folder you make in `Games/`, or inside a system's folder, gets a shelf
 
 European (PAL) games for the added systems run faster than they should, because the screen always runs at 60 frames a second. Use the American versions.
 
+## Lock-on
+
+Put Sonic 3 or Sonic 2 on the card next to Sonic & Knuckles, and pressing A on Sonic & Knuckles opens its lid. Pick a cart, push it in, and the combined game starts. Sonic 2 also needs the cart's extra chip, a 256 KB file, as `BIOS/sk2chip.bin`.
+
 ## Which cartridge will my game get?
 
 The one it came in. cart reads the region from the file name, such as `(USA)`, `(Japan)` or `(Europe)`, and from the game itself when the name doesn't say.

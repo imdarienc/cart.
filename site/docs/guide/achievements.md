@@ -31,4 +31,6 @@ Achievements are earned in casual mode, which RetroAchievements also calls softc
 
 Beating a game, by the site's own rules, also puts the [gold sticker](shelf.md#gold-stickers) on the front.
 
+Sonic & Knuckles also shows what you earned with another game locked on.
+
 The stickers stay on the card, so you can look at them without Wi-Fi. They are in `Achievements/`, with one file for each game.

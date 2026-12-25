@@ -17,6 +17,8 @@ cart is a fork of [slot](https://github.com/slot-cfw/slot). It starts from slot 
 - Gold Stickers: hold B on a cart to mark the game beaten, and hold it again to peel the sticker off.
 - Wear & Tear, off by default: carts fade and scuff the more you play them.
 - Blow on Carts, off by default: now and then an NES cart won't start until you blow on it.
+- Lock-on: A on Sonic & Knuckles opens its lid when Sonic 2 or Sonic 3 is on the card. Pick one, push it in, and the combined game starts. Sonic 2 also needs `BIOS/sk2chip.bin`.
+- A cartridge label that is a wide strip, like the one on Sonic & Knuckles, shows whole.
 - The name is cart. everywhere: the boot logo, the web page (now at `cart.local`), the settings and the release zip.
 
 ## [1.16.1](https://github.com/slot-cfw/slot/releases/tag/v1.16.1)
