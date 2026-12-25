@@ -7,7 +7,7 @@ use std::thread;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use slot_store::{Cart, Platform};
-use slot_ui::{cover, label_size};
+use slot_ui::{label, label_size};
 
 const DIR: &str = "Cache/Labels";
 const EXT: &str = "lz4";
@@ -98,7 +98,7 @@ pub fn label_art(root: &Path, cart: &Cart) -> Option<Vec<u8>> {
     };
     let art = match old_art(&cached.with_extension(OLD_EXT), stamp, w, h) {
         Some(art) => art,
-        None => cover(src, w, h),
+        None => label(src, w, h),
     };
     if let Some(dir) = cached.parent() {
         let _ = std::fs::create_dir_all(dir);

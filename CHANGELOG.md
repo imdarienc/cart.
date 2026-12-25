@@ -10,6 +10,8 @@ cart is a fork of [slot](https://github.com/slot-cfw/slot). It starts from slot 
 - The game's title shows while you move along the shelf. Settings → General → Game Titles turns it off.
 - Every added game gets the cartridge of its region: NES or Famicom, both shapes of Super Nintendo, Genesis or Mega Drive, and Game Gear.
 - Fetch Art finds labels for the added systems, from scans of the real cartridges. Running it again replaces labels that an earlier build of cart cut from box art.
+- Lock-on: A on Sonic & Knuckles opens its lid when Sonic 2 or Sonic 3 is on the card. Pick one, push it in, and the combined game starts. Sonic 2 also needs `BIOS/sk2chip.bin`.
+- A cartridge label that is a wide strip, like the one on Sonic & Knuckles, shows whole.
 - The name is cart. everywhere: the boot logo, the web page (now at `cart.local`), the settings and the release zip.
 
 ## [1.16.1](https://github.com/slot-cfw/slot/releases/tag/v1.16.1)

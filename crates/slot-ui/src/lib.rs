@@ -1,5 +1,5 @@
 mod art;
-pub use art::{cover, cover_bytes, decode_png_bytes};
+pub use art::{cover, cover_bytes, decode_png_bytes, label};
 mod bitmaps;
 pub use bitmaps::{
     link_port, link_port_light, slot_back, slot_back_light, slot_front, slot_front_light,
@@ -22,6 +22,7 @@ mod hud;
 mod icon;
 mod keyboard;
 mod link_art;
+pub mod lock_on;
 mod network_menu;
 mod plate;
 mod polaroids;

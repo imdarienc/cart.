@@ -1,0 +1,17 @@
+Sonic & Knuckles has no save chip. The one it uses is in the Sonic 3 stacked on it, so without
+Sonic 3 there is none. PicoDrive gave it one all the same, and with Sonic 2 on top it covered the
+start of that game each time Sonic & Knuckles turned to its third ROM.
+
+--- a/pico/cart.c
++++ b/pico/cart.c
+@@ -1314,6 +1314,10 @@
+     Pico.sv.flags |= SRF_ENABLED;
+   }
+ 
++  if (Pico.romsize != 0x400000 &&
++      rom_strcmp(Pico.rom, Pico.romsize, 0x150, "SONIC & KNUCKLES") == 0)
++    Pico.sv.flags &= ~SRF_ENABLED;
++
+   // set EEPROM defaults, in case it gets detected
+   Pico.sv.eeprom_type   = 0; // 7bit (24C01)
+   Pico.sv.eeprom_bit_cl = 1;
