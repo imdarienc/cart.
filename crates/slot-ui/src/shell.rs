@@ -392,6 +392,7 @@ mod tests {
                 finish: ShellFinish::Solid,
             }),
             tags: Vec::new(),
+            marks: Default::default(),
         };
         let sample = |cart: &Cart, x: u32, y: u32| {
             let f = crate::cart::cart_face(cart);

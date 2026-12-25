@@ -14,6 +14,7 @@ fn cart(shell: Option<ShellChoice>) -> Cart {
         code: String::new(),
         shell,
         tags: Vec::new(),
+        marks: Default::default(),
     }
 }
 

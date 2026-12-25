@@ -997,7 +997,7 @@ impl Frontend {
             .into_iter()
             .map(|v| v.map(&mut up))
             .collect();
-        let descriptions = faces.descriptions.map(&mut up);
+        let descriptions = faces.descriptions.into_iter().map(&mut up).collect();
         let mut pack_legend = |faces: [UndoFace; 8]| {
             faces.map(|f| {
                 let (tex, w, _) = up(f);
@@ -1590,7 +1590,7 @@ struct UiFaces {
     quick_values: Vec<[UndoFace; 2]>,
     quick_legend: [UndoFace; 8],
     quick_legend_light: [UndoFace; 8],
-    descriptions: [UndoFace; 2],
+    descriptions: Vec<UndoFace>,
     sockets: Vec<CartFace>,
     chips: Vec<CartFace>,
     blank_chip: CartFace,
@@ -1649,9 +1649,13 @@ impl UiFaces {
             quick_legend: quick_legend_faces(footer_ink(false)),
             quick_legend_light: quick_legend_faces(footer_ink(true)),
             descriptions: [
-                quick_description_face(&["Supports single button and MENU+button."]),
-                quick_description_face(&["Supports single button and two button chords."]),
-            ],
+                "Supports single button and MENU+button.",
+                "Supports single button and two button chords.",
+            ]
+            .into_iter()
+            .chain(QuickRow::EXTRAS.iter().filter_map(|r| r.note()))
+            .map(|line| quick_description_face(&[line]))
+            .collect(),
             sockets: slot_store::Core::ALL
                 .iter()
                 .map(|c| socket_face(*c))

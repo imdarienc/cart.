@@ -244,6 +244,7 @@ fn up_and_down_move_the_bar_and_wrap_at_the_ends() {
     let hidden = a.hidden_rows();
     for want in [
         QuickRow::General,
+        QuickRow::Extras,
         QuickRow::Controls,
         QuickRow::Screen,
         QuickRow::Network,
@@ -681,7 +682,7 @@ fn fake_faces(a: &mut App) {
             (id(406), 95),
             (id(407), 90),
         ],
-        descriptions: [(id(410), 300, 44), (id(411), 340, 44)],
+        descriptions: vec![(id(410), 300, 44), (id(411), 340, 44)],
     });
     a.set_quick_clock_faces((id(500), 150, 40), (id(501), 150, 40));
     a.set_clock_legend_faces(
@@ -1003,7 +1004,7 @@ fn no_row_in_hand_runs_its_value_into_its_label() {
             (id(406), 95),
             (id(407), 90),
         ],
-        descriptions: [(id(410), 300, 44), (id(411), 340, 44)],
+        descriptions: vec![(id(410), 300, 44), (id(411), 340, 44)],
     });
     for page in [
         &QuickRow::SCREEN_GBA[..],

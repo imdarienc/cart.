@@ -35,6 +35,7 @@ fn cart(platform: Platform, stem: &str, colour: [u8; 3]) -> Cart {
         }),
         title: stem.to_uppercase(),
         tags: Vec::new(),
+        marks: Default::default(),
     }
 }
 
@@ -164,6 +165,7 @@ fn the_tag_line_is_written_only_for_a_cart_that_carries_tags() {
     let tagged = Cart {
         folder: None,
         tags: vec!["Translated".into()],
+        marks: Default::default(),
         ..plain.clone()
     };
     assert_ne!(

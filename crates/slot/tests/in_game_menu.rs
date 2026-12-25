@@ -525,7 +525,7 @@ fn menu_faces(a: &mut App) {
             (id(406), 95),
             (id(407), 90),
         ],
-        descriptions: [(id(410), 300, 44), (id(411), 340, 44)],
+        descriptions: vec![(id(410), 300, 44), (id(411), 340, 44)],
     });
 }
 

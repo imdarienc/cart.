@@ -16,6 +16,7 @@ fn cart(stem: &str) -> Cart {
         code: String::new(),
         shell: None,
         tags: Vec::new(),
+        marks: Default::default(),
     }
 }
 
@@ -99,6 +100,7 @@ fn the_selected_carts_lid_comes_from_the_label_cache() {
         code: "BPRE".into(),
         shell: None,
         tags: Vec::new(),
+        marks: Default::default(),
     };
     label_art(d.path(), &cart).unwrap();
     let meta = std::fs::metadata(&label).unwrap();

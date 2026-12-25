@@ -23,6 +23,7 @@ fn the_game_page_is_gone() {
         QuickRow::MAIN,
         [
             QuickRow::General,
+            QuickRow::Extras,
             QuickRow::Controls,
             QuickRow::Screen,
             QuickRow::Network,

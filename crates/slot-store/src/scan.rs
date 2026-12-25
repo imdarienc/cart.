@@ -17,6 +17,8 @@ pub struct Cart {
     pub code: String,
     pub shell: Option<crate::ShellChoice>,
     pub tags: Vec<String>,
+    /// What has happened to this copy, for its front to show.
+    pub marks: crate::Marks,
 }
 
 impl Cart {
@@ -96,6 +98,7 @@ fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError>
             code: String::new(),
             shell: shells.get(&crate::cart_shell::key(&stem)).copied(),
             tags: Vec::new(),
+            marks: Default::default(),
             label: files
                 .get(&format!("{stem}.png").to_lowercase())
                 .map(|name| dir.join(name)),

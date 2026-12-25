@@ -13,6 +13,7 @@ fn cart(platform: Platform, stem: &str) -> Cart {
         code: String::new(),
         shell: None,
         tags: Vec::new(),
+        marks: Default::default(),
     }
 }
 
