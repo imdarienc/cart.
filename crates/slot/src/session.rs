@@ -12,6 +12,7 @@ pub const RUMBLE_MAX_MS: Millis = 150;
 
 use crate::app::{App, Phase};
 use crate::audio::{opened_sink, AudioSink, Ring, Sfx};
+use crate::cheevos::watch::{Watched, Watcher};
 use crate::core::{open_core, Opened};
 use crate::emu::{CoreState, EmuHandle, Speed};
 use crate::frames::FrameRef;
@@ -667,6 +668,22 @@ impl Session {
             sav.flatten(),
             resume.flatten(),
         );
+        let watched = self
+            .app
+            .account()
+            .filter(|_| loaded.player.is_none())
+            .cloned()
+            .zip(self.app.seated_cart())
+            .and_then(|(account, cart)| {
+                Watcher::start(Watched {
+                    root: self.root.clone(),
+                    host: crate::cheevos::host(),
+                    account,
+                    platform: loaded.platform,
+                    stem: cart.stem.clone(),
+                    rom: rom.clone(),
+                })
+            });
         let emu = match loaded.player.filter(|_| loaded.platform == Platform::Gba) {
             Some(p) => EmuHandle::spawn_linked(core, rom, ring, sav, resume, p),
             None => EmuHandle::spawn(core, rom, ring, sav, resume),
@@ -678,6 +695,11 @@ impl Session {
             emu.refuse_resume();
         }
         self.app.set_resume_unread(resume_unread);
+        let (watcher, news) = watched.unzip();
+        if let Some(watcher) = watcher {
+            emu.watch(watcher);
+        }
+        self.app.set_achievement_news(news);
         if self
             .app
             .seated_cart()

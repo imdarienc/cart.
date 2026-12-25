@@ -208,12 +208,7 @@ fn accepted(reply: &Value) -> bool {
 
 fn bad_token(status: i32, reply: &Value) -> bool {
     let code = reply["Code"].as_str().unwrap_or_default();
-    !accepted(reply)
-        && (status == 401
-            || matches!(
-                code,
-                "invalid_credentials" | "expired_token" | "access_denied"
-            ))
+    !accepted(reply) && (status == 401 || matches!(code, "invalid_credentials" | "expired_token"))
 }
 
 pub fn sign_in(host: Option<String>, user: &str, password: &str) -> Result<Account, SignInFail> {

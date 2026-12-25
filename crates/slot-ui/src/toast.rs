@@ -35,6 +35,7 @@ pub enum Toast {
     CardRepairFailed,
     Forgotten,
     Collection,
+    Achievement,
     TintOff,
     TintLow,
     TintMedium,
@@ -44,7 +45,7 @@ pub enum Toast {
 }
 
 impl Toast {
-    const FIXED: [Toast; 31] = [
+    const FIXED: [Toast; 32] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::GameReset,
@@ -72,6 +73,7 @@ impl Toast {
         Toast::CardRepairFailed,
         Toast::Forgotten,
         Toast::Collection,
+        Toast::Achievement,
         Toast::TintOff,
         Toast::TintLow,
         Toast::TintMedium,
@@ -102,6 +104,7 @@ impl Toast {
         match self {
             Toast::Duplicate(_) | Toast::ShotFailed => Some(Icon::Alert),
             Toast::ShotCaptured => Some(Icon::Camera),
+            Toast::Achievement => Some(Icon::Trophy),
             _ => None,
         }
     }
@@ -116,7 +119,7 @@ impl Toast {
     pub fn hold_ms(self) -> crate::hud::Millis {
         match self {
             Toast::CardRepaired | Toast::CardRepairFailed => REPAIR_HOLD_MS,
-            Toast::Duplicate(_) => WARNING_HOLD_MS,
+            Toast::Duplicate(_) | Toast::Achievement => WARNING_HOLD_MS,
             Toast::TintOff | Toast::TintLow | Toast::TintMedium | Toast::TintHigh => TINT_HOLD_MS,
             _ => crate::hud::HUD_MS,
         }
@@ -169,6 +172,7 @@ impl Toast {
             Toast::CardRepairFailed => "Card repair failed",
             Toast::Forgotten => "Network forgotten",
             Toast::Collection => "Collection",
+            Toast::Achievement => "Achievement",
             Toast::TintOff => "Wallpaper Tint: Off",
             Toast::TintLow => "Wallpaper Tint: 25%",
             Toast::TintMedium => "Wallpaper Tint: 45%",

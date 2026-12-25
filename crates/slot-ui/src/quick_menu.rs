@@ -109,10 +109,14 @@ pub enum QuickRow {
     GoldStickers,
     WearTear,
     BlowCart,
+    Achievements,
+    AchievementsSignIn,
+    AchievementsAccount,
+    AchievementsSignOut,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 98 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 102 + cfg!(feature = "nds") as usize] = [
         QuickRow::Screen,
         QuickRow::DateTime,
         QuickRow::About,
@@ -213,6 +217,10 @@ impl QuickRow {
         QuickRow::GoldStickers,
         QuickRow::WearTear,
         QuickRow::BlowCart,
+        QuickRow::Achievements,
+        QuickRow::AchievementsSignIn,
+        QuickRow::AchievementsAccount,
+        QuickRow::AchievementsSignOut,
     ];
 
     pub const MAIN: [QuickRow; 7] = [
@@ -237,11 +245,19 @@ impl QuickRow {
     ];
 
     /// What the carts themselves get up to, each with a line under the page saying what it does.
-    pub const EXTRAS: [QuickRow; 4] = [
+    pub const EXTRAS: [QuickRow; 5] = [
         QuickRow::BootlegCarts,
         QuickRow::GoldStickers,
         QuickRow::WearTear,
         QuickRow::BlowCart,
+        QuickRow::Achievements,
+    ];
+
+    /// The first signed out, the others signed in.
+    pub const ACHIEVEMENTS: [QuickRow; 3] = [
+        QuickRow::AchievementsSignIn,
+        QuickRow::AchievementsAccount,
+        QuickRow::AchievementsSignOut,
     ];
 
     pub const WIFI: [QuickRow; 2] = [QuickRow::WifiPower, QuickRow::Networks];
@@ -399,7 +415,11 @@ impl QuickRow {
             QuickRow::BootlegCarts
             | QuickRow::GoldStickers
             | QuickRow::WearTear
-            | QuickRow::BlowCart => &QuickRow::EXTRAS,
+            | QuickRow::BlowCart
+            | QuickRow::Achievements => &QuickRow::EXTRAS,
+            QuickRow::AchievementsSignIn
+            | QuickRow::AchievementsAccount
+            | QuickRow::AchievementsSignOut => &QuickRow::ACHIEVEMENTS,
             QuickRow::WifiPower | QuickRow::Networks => &QuickRow::WIFI,
             QuickRow::FetchArt | QuickRow::Romm | QuickRow::Server | QuickRow::CheckUpdates => {
                 &QuickRow::NETWORK
@@ -451,6 +471,7 @@ impl QuickRow {
             QuickRow::ScSave => Some(QuickRow::Shortcuts),
             QuickRow::Theme => Some(QuickRow::General),
             QuickRow::BootlegCarts => Some(QuickRow::Extras),
+            QuickRow::AchievementsSignIn => Some(QuickRow::Achievements),
             QuickRow::Server => Some(QuickRow::Network),
             QuickRow::RommProtocol => Some(QuickRow::Romm),
             QuickRow::WifiPower => Some(QuickRow::Wifi),
@@ -480,6 +501,7 @@ impl QuickRow {
             QuickRow::Shortcuts => Some(QuickRow::SHORTCUTS[0]),
             QuickRow::General => Some(QuickRow::GENERAL[0]),
             QuickRow::Extras => Some(QuickRow::EXTRAS[0]),
+            QuickRow::Achievements => Some(QuickRow::ACHIEVEMENTS[0]),
             QuickRow::Network => Some(QuickRow::NETWORK[0]),
             QuickRow::Romm => Some(QuickRow::ROMM[0]),
             QuickRow::Wifi => Some(QuickRow::WIFI[0]),
@@ -609,6 +631,10 @@ impl QuickRow {
             QuickRow::GoldStickers => "Gold Stickers",
             QuickRow::WearTear => "Wear & Tear",
             QuickRow::BlowCart => "Blow on Carts",
+            QuickRow::Achievements => "Achievements",
+            QuickRow::AchievementsSignIn => "Sign In",
+            QuickRow::AchievementsAccount => "Account",
+            QuickRow::AchievementsSignOut => "Sign Out",
         }
     }
 
@@ -619,6 +645,7 @@ impl QuickRow {
             QuickRow::GoldStickers => "Hold B on a cart to mark the game beaten.",
             QuickRow::WearTear => "Carts fade and scuff the more you play them.",
             QuickRow::BlowCart => "NES carts sometimes need a good blow to start.",
+            QuickRow::Achievements => "Earn RetroAchievements stickers for the back of a cart.",
             _ => return None,
         })
     }
@@ -645,6 +672,9 @@ impl QuickRow {
                 | QuickRow::ExitGame
                 | QuickRow::General
                 | QuickRow::Extras
+                | QuickRow::Achievements
+                | QuickRow::AchievementsSignIn
+                | QuickRow::AchievementsSignOut
                 | QuickRow::Controls
                 | QuickRow::ControlsShelf
                 | QuickRow::ControlsCollections
@@ -1373,6 +1403,8 @@ pub struct QuickMenu<'a> {
     pub wallpaper: Option<[(TexId, u32, u32); 2]>,
     pub networks: Option<[(TexId, u32, u32); 2]>,
     pub romm: [Option<[(TexId, u32, u32); 2]>; 4],
+    /// Who is signed in to RetroAchievements.
+    pub account: Option<[(TexId, u32, u32); 2]>,
     pub faces: Option<&'a QuickMenuFaces>,
     pub ground: Option<MenuGround>,
     pub palette: Option<[(TexId, u32, u32); 2]>,
@@ -1443,6 +1475,7 @@ impl QuickMenu<'_> {
                 QuickRow::RommServer | QuickRow::RommPairedServer => {
                     self.romm[1].map(|c| c[lit as usize])
                 }
+                QuickRow::AchievementsAccount => self.account.map(|c| c[lit as usize]),
                 QuickRow::RommPort => self.romm[2].map(|c| c[lit as usize]),
                 QuickRow::RommStatus => self.romm[3].map(|c| c[lit as usize]),
                 QuickRow::Palette | QuickRow::GbPalette => self.palette.map(|c| c[lit as usize]),

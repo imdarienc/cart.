@@ -76,6 +76,7 @@ pub struct Frontend {
     quick_clock: QuickClock,
     quick_network: QuickClock,
     quick_romm: [QuickClock; 4],
+    quick_account: QuickClock,
     networks: crate::network_faces::NetworkSync,
     quick_palette: QuickPalette,
     wallpaper: WallpaperSync,
@@ -643,6 +644,7 @@ impl Frontend {
             quick_clock: QuickClock::default(),
             quick_network: QuickClock::default(),
             quick_romm: Default::default(),
+            quick_account: QuickClock::default(),
             networks: Default::default(),
             quick_palette: QuickPalette::default(),
             wallpaper: WallpaperSync::default(),
@@ -1249,6 +1251,7 @@ impl Frontend {
         sync_quick_clock(self.session.app_mut(), compositor, &mut self.quick_clock);
         sync_quick_network(self.session.app_mut(), compositor, &mut self.quick_network);
         sync_quick_romm(self.session.app_mut(), compositor, &mut self.quick_romm);
+        sync_quick_account(self.session.app_mut(), compositor, &mut self.quick_account);
         self.networks.sync(self.session.app_mut(), compositor);
         sync_quick_palette(self.session.app_mut(), compositor, &mut self.quick_palette);
         sync_wallpaper(self.session.app_mut(), compositor, &mut self.wallpaper);
@@ -2380,6 +2383,20 @@ fn sync_quick_romm(app: &mut App, compositor: &mut Compositor, state: &mut [Quic
         slot.shown = text;
     }
     app.set_quick_romm_faces(faces);
+}
+
+fn sync_quick_account(app: &mut App, compositor: &mut Compositor, state: &mut QuickClock) {
+    if app.quick_menu().is_none() {
+        return;
+    }
+    let text = app.account().map_or("", |a| a.user.as_str()).to_string();
+    if text == state.shown {
+        return;
+    }
+    let faces = (!text.is_empty())
+        .then(|| quick_value_pair(compositor, &mut state.dim, &mut state.lit, &text));
+    app.set_quick_account_faces(faces);
+    state.shown = text;
 }
 
 fn sync_quick_palette(app: &mut App, compositor: &mut Compositor, state: &mut QuickPalette) {

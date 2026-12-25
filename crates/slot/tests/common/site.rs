@@ -127,7 +127,7 @@ fn reply(said: &mut Said, form: &str, game: &Value) -> (&'static str, Value) {
     });
     let kind = field(form, "r");
     let known = match kind {
-        "login2" if form.contains("&p=") => field(form, "p") == "right",
+        "login2" if form.contains("&p=") => ["right", "q"].contains(&field(form, "p")),
         _ => field(form, "t") == TOKEN && !said.expired,
     };
     if !known {

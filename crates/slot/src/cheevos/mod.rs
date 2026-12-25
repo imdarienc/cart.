@@ -27,3 +27,8 @@ pub fn console(platform: Platform) -> Option<u32> {
 
 /// Whether this build can watch games at all.
 pub const HERE: bool = cfg!(not(target_os = "android"));
+
+/// Another site to ask in place of RetroAchievements, for trying things out.
+pub fn host() -> Option<String> {
+    std::env::var("SLOT_RA_HOST").ok().filter(|h| !h.is_empty())
+}

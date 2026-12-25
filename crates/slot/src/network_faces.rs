@@ -44,6 +44,7 @@ pub struct NetworkSync {
     keys: Option<KeyShape>,
     forgotten: Option<String>,
     collection_said: u64,
+    achievement_said: u64,
     pair: Option<PairView>,
     pair_pool: Vec<TexId>,
 }
@@ -90,6 +91,7 @@ impl NetworkSync {
         self.sync_keyboard(app, compositor);
         self.sync_forgotten(app, compositor);
         self.sync_collection_toast(app, compositor);
+        self.sync_achievement_toast(app, compositor);
         self.sync_pair(app, compositor);
         let Some(screen) = app.network_screen() else {
             return;
@@ -243,6 +245,21 @@ impl NetworkSync {
         };
         self.collection_said = generation;
         let face = toast_face_text(Toast::Collection, text);
+        compositor.update_texture(tex, face.w, face.h, &face.rgba);
+    }
+
+    fn sync_achievement_toast(&mut self, app: &App, compositor: &mut Compositor) {
+        let Some((generation, text)) = app.achievement_said() else {
+            return;
+        };
+        if generation == self.achievement_said {
+            return;
+        }
+        let Some(tex) = app.toast_tex(Toast::Achievement) else {
+            return;
+        };
+        self.achievement_said = generation;
+        let face = toast_face_text(Toast::Achievement, text);
         compositor.update_texture(tex, face.w, face.h, &face.rgba);
     }
 
