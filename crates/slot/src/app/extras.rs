@@ -66,6 +66,10 @@ impl App {
                 changed = true;
             }
         }
+        // The cart on Sonic & Knuckles is a copy of the one on its shelf.
+        for lock_on in self.lock_ons.iter_mut().chain(&mut self.locked) {
+            lock_on.cart.marks = marks_of(&self.plays, &self.state, &lock_on.cart);
+        }
         self.core_stale |= changed;
     }
 

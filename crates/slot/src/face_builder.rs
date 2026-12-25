@@ -3,6 +3,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
 use slot_store::{Cart, Platform};
+use slot_ui::lock_on::{flap_face, top_face};
 use slot_ui::{board_face, cart_face_with, cart_interior, padded, CartFace, TURN_PAD};
 
 use crate::label_cache::label_art;
@@ -60,4 +61,30 @@ impl FaceBuilder {
         }
         newest
     }
+}
+
+/// The lid of Sonic & Knuckles, and the front of each cart that goes under it.
+pub struct LockFaces {
+    pub flap: CartFace,
+    pub tops: Vec<(String, CartFace)>,
+}
+
+pub fn build_lock_faces(root: PathBuf, base: Cart, tops: Vec<Cart>) -> Receiver<LockFaces> {
+    let (done, built) = mpsc::channel();
+    let spawned = thread::Builder::new()
+        .name("slot-lock-faces".into())
+        .spawn(move || {
+            let front = |cart: Cart| {
+                let face = top_face(&cart, label_art(&root, &cart));
+                (cart.stem, face)
+            };
+            let _ = done.send(LockFaces {
+                flap: flap_face(&base),
+                tops: tops.into_iter().map(front).collect(),
+            });
+        });
+    if let Err(e) = spawned {
+        eprintln!("slot: faces: worker thread failed to start: {e}");
+    }
+    built
 }

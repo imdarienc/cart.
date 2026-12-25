@@ -1,7 +1,7 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use slot_store::{atomic_write, write_slot_state, Core, Platform, SlotState, StateRing};
+use slot_store::{atomic_write, write_slot_state, Core, LockOn, Platform, SlotState, StateRing};
 
 pub trait Snapshot {
     fn state(&self) -> Option<Vec<u8>>;
@@ -20,22 +20,40 @@ pub trait Snapshot {
     }
 }
 
+/// The names a game's states and its save go by. Two carts locked together have states of their own,
+/// and share the save of the one with the save chip.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Names {
+    pub states: String,
+    pub save: String,
+}
+
+impl From<&str> for Names {
+    fn from(stem: &str) -> Names {
+        Names {
+            states: stem.to_owned(),
+            save: stem.to_owned(),
+        }
+    }
+}
+
 pub fn flush(
     root: &Path,
     platform: Platform,
     core: Core,
-    stem: &str,
+    names: impl Into<Names>,
     state: Option<&[u8]>,
     sav: Option<&[u8]>,
 ) -> std::io::Result<()> {
+    let names = names.into();
     if let Some(state) = state {
-        let ring = StateRing::new(root, platform, core, stem);
+        let ring = StateRing::new(root, platform, core, &names.states);
         if !matches!(ring.read_resume(), Ok(Some(old)) if old == state) {
             ring.write_resume(state)?;
         }
     }
     if let Some(sav) = sav {
-        write_sav(root, platform, stem, sav)?;
+        write_sav(root, platform, &names.save, sav)?;
     }
     Ok(())
 }
@@ -44,12 +62,12 @@ pub fn eject(
     root: &Path,
     platform: Platform,
     core: Core,
-    stem: &str,
+    names: impl Into<Names>,
     state: Option<&[u8]>,
     sav: Option<&[u8]>,
     slot: &SlotState,
 ) -> std::io::Result<()> {
-    flush(root, platform, core, stem, state, sav)?;
+    flush(root, platform, core, names, state, sav)?;
     let mut slot = slot.clone();
     slot.cart = None;
     slot.cart_platform = None;
@@ -119,4 +137,25 @@ fn sav_path(root: &Path, platform: Platform, stem: &str) -> PathBuf {
     crate::root::saves_dir(root)
         .join(platform.dir_name())
         .join(format!("{stem}.sav"))
+}
+
+/// Where the last game made of two carts is kept. The cores only open whole games.
+const PAIR_FILE: &str = "Cache/Lock-On.md";
+
+/// Puts two locked carts into one file for a core to open. When that fails there is no file, and the
+/// core says that it has no game.
+pub fn write_pair(root: &Path, base: &Path, locked: &LockOn) -> PathBuf {
+    let path = root.join(PAIR_FILE);
+    let written = locked.join(base).and_then(|game| {
+        if std::fs::read(&path).is_ok_and(|old| old == game) {
+            return Ok(());
+        }
+        std::fs::create_dir_all(root.join("Cache"))?;
+        atomic_write(&path, &game)
+    });
+    if let Err(e) = written {
+        eprintln!("slot: lock-on: {}: {e}", locked.cart.stem);
+        let _ = std::fs::remove_file(&path);
+    }
+    path
 }

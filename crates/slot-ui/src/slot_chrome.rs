@@ -4,6 +4,7 @@ use slot_store::Cart;
 use crate::cart::{cart_box, label_colour, label_text, seated_box, SEATED_W};
 use crate::footer::Printed;
 use crate::icon::icon_box;
+use crate::lock_on::{self, Skin, TopPose};
 use crate::plate::HINT_H;
 use crate::shelf::foot_y;
 
@@ -118,6 +119,8 @@ pub struct SlotChrome<'a> {
     /// The back plastic and the board a see-through cart shows under its front shell.
     pub behind: [Option<TexId>; 2],
     pub slot: Option<(TexId, TexId)>,
+    /// The cart in the top of this one, and this one's open lid.
+    pub top: Option<(Skin<'a>, Option<TexId>)>,
     pub canvas: Canvas,
 }
 
@@ -163,6 +166,10 @@ impl SlotChrome<'_> {
         let x = centre + (canvas.w / 2.0 - centre) * k - cw / 2.0;
         let y = foot0 + (seated_foot - foot0) * travel - ch;
         let cart_alpha = if seat >= 1.0 && !held { chrome } else { 1.0 };
+        let [x, y, cw, ch] = match self.top {
+            Some((top, flap)) => self.pair(top, flap, cart_alpha, out),
+            None => [x, y, cw, ch],
+        };
         for tex in self.behind.into_iter().flatten() {
             out.push(Draw::Tex {
                 x,
@@ -219,6 +226,32 @@ impl SlotChrome<'_> {
         if self.game && opening && !self.over {
             out.push(Draw::Game);
         }
+    }
+}
+
+impl SlotChrome<'_> {
+    /// Draws the cart on top of this one and says where this one goes under it. In the slot the
+    /// upper cart is where a cart by itself would be.
+    fn pair(&self, top: Skin, flap: Option<TexId>, alpha: f32, out: &mut Vec<Draw>) -> [f32; 4] {
+        let canvas = self.canvas;
+        let start = lock_on::base_at(canvas, crate::board::shelf_cart(canvas), 1.0);
+        let (sw, sh) = seated_box(self.cart);
+        let (sw, sh) = (sw as f32, sh as f32);
+        let end = lock_on::base_under(SEATED_Y + drop(canvas), sw, sh, canvas.w / 2.0);
+        let (foot0, foot1) = (start.y + start.h, end.y + end.h);
+        let catch = catch_at(LIP_Y + drop(canvas), foot0, foot1);
+        let travel = travel(self.seat.clamp(0.0, 1.0), catch);
+        let k = (travel / catch).min(1.0);
+        let (w, h) = (start.w + (sw - start.w) * k, start.h + (sh - start.h) * k);
+        let base = crate::Placed {
+            x: canvas.centred(w),
+            y: foot0 + (foot1 - foot0) * travel - h,
+            w,
+            h,
+        };
+        lock_on::draw_flap(base, flap, 1.0, alpha, out);
+        lock_on::draw_top(canvas, base, top, TopPose::default(), alpha, out);
+        [base.x, base.y, base.w, base.h]
     }
 }
 

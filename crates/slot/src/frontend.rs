@@ -57,6 +57,7 @@ pub struct Frontend {
     link_art_done: bool,
     core_asked: Option<(Console, String)>,
     core_tex: CoreTextures,
+    lock_tex: LockTextures,
     core_built: Option<(Console, String)>,
     undo_tex: Option<TexId>,
     switcher: Switcher,
@@ -623,6 +624,7 @@ impl Frontend {
             link_art_done: false,
             core_asked: None,
             core_tex: CoreTextures::default(),
+            lock_tex: LockTextures::default(),
             core_built: None,
             undo_tex: None,
             switcher: Switcher::default(),
@@ -1258,6 +1260,7 @@ impl Frontend {
             &mut self.overlay,
             self.ds.showing_top(),
         );
+        sync_lock_on(self.session.app_mut(), compositor, &mut self.lock_tex);
         sync_core_picker(
             self.session.app_mut(),
             compositor,
@@ -2566,6 +2569,52 @@ fn sync_core_picker(
     );
     app.set_core_board_faces(board_id, lid_id);
     *built = made;
+}
+
+#[derive(Default)]
+struct LockTextures {
+    asked: Option<(Console, String)>,
+    building: Option<std::sync::mpsc::Receiver<crate::face_builder::LockFaces>>,
+    flap: Option<TexId>,
+    tops: Vec<Option<TexId>>,
+}
+
+fn sync_lock_on(app: &mut App, compositor: &mut Compositor, lock: &mut LockTextures) {
+    if app.core_stale() {
+        lock.asked = None;
+    }
+    let tops: Vec<slot_store::Cart> = app.lock_ons().iter().map(|l| l.cart.clone()).collect();
+    if !tops.is_empty() {
+        let front = app.selected_cart().map(|c| (c.platform, c.stem.clone()));
+        if let (true, Some(root), Some(base)) =
+            (lock.asked != front, app.root(), app.selected_cart())
+        {
+            lock.building = Some(crate::face_builder::build_lock_faces(
+                root.to_path_buf(),
+                base.clone(),
+                tops,
+            ));
+            lock.asked = front;
+        }
+    }
+    let Some(faces) = lock.building.as_ref().and_then(|b| b.try_recv().ok()) else {
+        return;
+    };
+    lock.building = None;
+    let f = &faces.flap;
+    let flap = upload_rgba(compositor, &mut lock.flap, f.w, f.h, &f.rgba);
+    lock.tops
+        .resize(lock.tops.len().max(faces.tops.len()), None);
+    let tops = faces
+        .tops
+        .iter()
+        .zip(&mut lock.tops)
+        .map(|((stem, f), slot)| {
+            let tex = upload_rgba(compositor, slot, f.w, f.h, &f.rgba);
+            (stem.clone(), tex)
+        })
+        .collect();
+    app.set_lock_faces(flap, tops);
 }
 
 #[derive(Default)]
