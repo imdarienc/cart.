@@ -855,6 +855,7 @@ mod tests {
             options,
             options_dirty,
             declared: HashMap::new(),
+            memory_map: Vec::new(),
         })
     }
 

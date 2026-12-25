@@ -169,7 +169,7 @@ impl App {
             return false;
         }
         self.dusty.take().unwrap_or_else(|| {
-            let mut roll = super::system_subsec_ms() as u32 ^ (self.clock as u32).rotate_left(7);
+            let mut roll = super::system_subsec_ms() ^ (self.clock as u32).rotate_left(7);
             roll ^= roll >> 9;
             roll.wrapping_mul(0x9e37_79b9) >> 16 & 0xffff < 0x1_0000 / DUSTY_ONE_IN
         })

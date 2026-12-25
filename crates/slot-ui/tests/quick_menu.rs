@@ -66,7 +66,8 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Bootleg Carts",
             "Gold Stickers",
             "Wear & Tear",
-            "Blow on Carts"
+            "Blow on Carts",
+            "Achievements"
         ]
     );
     assert_eq!(

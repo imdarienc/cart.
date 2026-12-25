@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use crate::cheevos::record;
 use slot_store::cart_shell::{key, CART_SHELL_FILE, LABELS_SHELL_FILE};
 use slot_store::{
     atomic_write, ini, read_slot_state, write_slot_state, Platform, CONFIG_DIR, GUIDE_SPOTS_FILE,
@@ -20,6 +21,7 @@ pub fn carry(
     lists(root, platform, stem, Some(new_stem));
     shells(root, stem, Some(new_stem));
     plays(root, platform, stem, Some(new_stem));
+    achievements(root, platform, stem, Some(new_stem));
     if let Some(g) = guide {
         guide_spot(root, platform, g.from, Some(g.to));
     }
@@ -29,6 +31,7 @@ pub fn drop_all(root: &Path, platform: Platform, stem: &str, guide: Option<&str>
     lists(root, platform, stem, None);
     shells(root, stem, None);
     plays(root, platform, stem, None);
+    achievements(root, platform, stem, None);
     if let Some(g) = guide {
         guide_spot(root, platform, g, None);
     }
@@ -171,4 +174,12 @@ fn plays(root: &Path, platform: Platform, stem: &str, to: Option<&str>) {
     if plays.carry(platform, stem, to) {
         let _ = plays.write(root);
     }
+}
+
+fn achievements(root: &Path, platform: Platform, stem: &str, to: Option<&str>) {
+    let from = record::path(root, platform, stem);
+    let _ = match to {
+        Some(to) => std::fs::rename(from, record::path(root, platform, to)),
+        None => std::fs::remove_file(from),
+    };
 }

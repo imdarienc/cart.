@@ -68,6 +68,9 @@ Hold <kbd>A</kbd>
 <kbd>Y</kbd>
 :   Favorite / Unfavorite selected game
 
+Tap <kbd>B</kbd>
+:   Turn the cart over to see its [achievements](achievements.md)
+
 <kbd>X</kbd>
 :   Remove selected game from Recents
 

@@ -11,6 +11,7 @@
 | <kbd>X</kbd> | Take the cart you're on off Recents |
 | <kbd>A</kbd> | Insert the cart |
 | <kbd>Hold A</kbd> | Insert the cart and don't auto load the save state |
+| <kbd>B</kbd> | Turn the cart over to see its [achievements](achievements.md) |
 | <kbd>START</kbd> | Choose the emulator |
 | <kbd>SELECT</kbd> | Open [Cart Studio](customizing.md#cart-studio-on-the-device) for the cart you're on |
 | <kbd>MENU</kbd> | Open settings |

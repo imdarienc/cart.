@@ -7,6 +7,7 @@ cart is a fork of [slot](https://github.com/slot-cfw/slot). It starts from slot 
 - NES, Super Nintendo, Genesis and Game Gear shelves, each with its own folder in `Games/`.
 - Two emulators for each added system. START opens the cartridge and moves the chip, as on Game Boy games. In-game saves work in both.
 - Any other folder in `Games/`, or inside a system's folder, gets a shelf of its own.
+- RetroAchievements. Sign in at Settings → Extras → Achievements, and what you earn becomes a sticker on the back of the cart. Press B on the shelf to turn a cart over.
 - The game's title shows while you move along the shelf. Settings → General → Game Titles turns it off.
 - Every added game gets the cartridge of its region: NES or Famicom, both shapes of Super Nintendo, Genesis or Mega Drive, and Game Gear.
 - Fetch Art finds labels for the added systems, from scans of the real cartridges. Running it again replaces labels that an earlier build of cart cut from box art.
