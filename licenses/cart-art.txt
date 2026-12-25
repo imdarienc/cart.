@@ -12,5 +12,6 @@ tools/added_carts/backs.py. The Super Famicom's back, the moulded oval and the
 printed notices of the NES, Super Nintendo and Super Famicom, in
 tools/added_carts/backs, are from RetroXR too, under the same licence. The Game
 Boy and Game Boy Advance backs follow measurements of the original shells taken
-from https://github.com/Pizzahandhelds/gameboycartcad; none of its files are
-included.
+from https://github.com/Pizzahandhelds/gameboycartcad, and the NES, Famicom,
+Super Famicom, Genesis, Mega Drive and Game Gear backs were measured off scans
+of real cartridges on archive.org. None of those files are included.

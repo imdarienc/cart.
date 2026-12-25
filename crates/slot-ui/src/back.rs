@@ -316,10 +316,16 @@ mod tests {
     }
 
     #[test]
-    fn a_label_keeps_its_colour_on_any_shell() {
-        let nes = cart(Platform::Nes, "Knight (USA)");
-        let face = cart_back(&nes, &[], 1).face;
-        let yellow = |px: &&[u8]| px[0] > 200 && px[1] > 170 && px[2] < 140;
-        assert!(face.rgba.chunks_exact(4).filter(yellow).count() > 8000);
+    fn an_nes_cart_with_a_battery_has_the_yellow_notice() {
+        let dir = tempfile::tempdir().unwrap();
+        for (flags, saves) in [(0u8, false), (2, true)] {
+            let mut nes = cart(Platform::Nes, "Knight (USA)");
+            nes.rom = dir.path().join(format!("{flags}.nes"));
+            std::fs::write(&nes.rom, [b'N', b'E', b'S', 0x1a, 1, 1, flags, 0]).unwrap();
+            let face = cart_back(&nes, &[], 1).face;
+            let yellow = |px: &&[u8]| px[0] > 200 && px[1] > 170 && px[2] < 140;
+            let count = face.rgba.chunks_exact(4).filter(yellow).count();
+            assert_eq!(count > 8000, saves, "{count}");
+        }
     }
 }

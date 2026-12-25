@@ -221,11 +221,25 @@ fn shape_of(cart: &Cart) -> Shape {
     }
 }
 
+/// Whether an NES game's header says that its cart keeps saves with a battery.
+fn has_battery(rom: &std::path::Path) -> bool {
+    use std::io::Read;
+    let mut head = [0; 7];
+    let read = std::fs::File::open(rom).and_then(|mut f| f.read_exact(&mut head));
+    read.is_ok() && head.starts_with(b"NES\x1a") && head[6] & 2 != 0
+}
+
 /// The other side of a cart: its bare plastic, and the labels and screws on it.
 pub(crate) fn back_of(cart: &Cart) -> (&'static [u8], &'static [u8]) {
     match shape_of(cart) {
         Shape::Gba => bitmaps::cart_back(None),
-        Shape::Gb(shell) => bitmaps::cart_back(Some(shell)),
+        Shape::Gb(shell) => {
+            let (back, print) = bitmaps::cart_back(Some(shell));
+            match shell == GbShell::Nes && has_battery(&cart.rom) {
+                true => (back, bitmaps::nes_save_print()),
+                false => (back, print),
+            }
+        }
         #[cfg(feature = "nds")]
         Shape::Ds => bitmaps::ds_back(),
     }

@@ -233,6 +233,18 @@ pub fn ds_back() -> (&'static [u8], &'static [u8]) {
     (back, print)
 }
 
+/// What is on the back of an NES cart with a battery, which has a yellow notice about it.
+pub fn nes_save_print() -> &'static [u8] {
+    static P: OnceLock<Vec<u8>> = OnceLock::new();
+    let (w, h) = GbShell::Nes.size();
+    load(
+        include_bytes!("../../../assets/nes_save_print.png"),
+        w,
+        h,
+        &P,
+    )
+}
+
 /// The inside of an added system's cart, and the board in it. `tools/added_carts` drew them.
 fn added_inside(shell: GbShell) -> Option<(&'static [u8], &'static [u8])> {
     macro_rules! drawn {
