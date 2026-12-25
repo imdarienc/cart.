@@ -71,6 +71,7 @@ pub mod state_writer;
 pub mod studio;
 pub mod studio_faces;
 pub mod studio_view;
+pub mod tally;
 pub mod thumb;
 pub mod unsupported;
 pub mod unwrap_scene;

@@ -5,6 +5,8 @@ const DS_INSERT: &[u8] = include_bytes!("../../assets/ds_insert.pcm");
 #[cfg(feature = "nds")]
 const DS_EJECT: &[u8] = include_bytes!("../../assets/ds_eject.pcm");
 const PRINT_BUZZ: &[u8] = include_bytes!("../../../../assets/server/buzz.pcm");
+/// Written by `tools/blow_sound.py`.
+const BLOW: &[u8] = include_bytes!("../../assets/blow.pcm");
 const TEAR: &[u8] = include_bytes!("../../../../assets/server/tear.pcm");
 const ASSET_HZ: f32 = 48_000.0;
 
@@ -18,6 +20,7 @@ pub enum Sfx {
     DsEject,
     PrintBuzz,
     Tear,
+    Blow,
 }
 
 impl Sfx {
@@ -29,7 +32,7 @@ impl Sfx {
             Sfx::DsInsert => 0.541,
             #[cfg(feature = "nds")]
             Sfx::DsEject => 0.011,
-            Sfx::PrintBuzz | Sfx::Tear => 0.0,
+            Sfx::PrintBuzz | Sfx::Tear | Sfx::Blow => 0.0,
         }
     }
 
@@ -43,6 +46,7 @@ impl Sfx {
             Sfx::DsEject => DS_EJECT,
             Sfx::PrintBuzz => PRINT_BUZZ,
             Sfx::Tear => TEAR,
+            Sfx::Blow => BLOW,
         }
     }
 
@@ -53,6 +57,7 @@ impl Sfx {
             Sfx::DsInsert | Sfx::DsEject => 1.0,
             Sfx::PrintBuzz => 0.40,
             Sfx::Tear => 0.45,
+            Sfx::Blow => 0.6,
         }
     }
 

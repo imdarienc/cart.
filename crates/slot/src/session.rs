@@ -356,6 +356,7 @@ impl Session {
         self.sink.hold_open(self.app.headphones());
         if let Some(emu) = &self.emu {
             emu.set_volume(self.app.applied_volume());
+            self.app.add_deaths(emu.take_deaths());
         }
         if let Some((client_id, transport)) = self.app.take_link_transport() {
             match &self.emu {
@@ -677,6 +678,13 @@ impl Session {
             emu.refuse_resume();
         }
         self.app.set_resume_unread(resume_unread);
+        if self
+            .app
+            .seated_cart()
+            .is_some_and(slot_store::counts_deaths)
+        {
+            emu.count_deaths();
+        }
         emu.set_volume(self.app.applied_volume());
         emu.set_driven(self.driven);
         emu.set_fixed_present(self.fixed_present);

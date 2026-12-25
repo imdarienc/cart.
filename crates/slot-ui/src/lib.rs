@@ -38,6 +38,7 @@ mod slot_chrome;
 #[cfg(feature = "nds")]
 pub use box_screen::BoxScreen;
 pub mod hand;
+pub mod history;
 pub mod house_label;
 pub mod hue;
 pub mod liner;
